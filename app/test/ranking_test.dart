@@ -227,6 +227,17 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('намхан дэлгэцийн доод мөрийг нээхэд оноо нь цэсний доор далд үлдэхгүй', (tester) async {
+    final api = rankApi();
+    api.on('GET /wrestlers/2/points', api.routes['GET /wrestlers/1/points']!);
+    await pumpApp(tester, api, size: const Size(360, 640));
+    await openTab(tester);
+    await tester.tap(find.text('С.Бүргэдхүү'));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('12/06')).dy, lessThan(565));
+    await stop(tester);
+  });
+
   testWidgets('360 өргөн, 1.3 дахин том үсэг: багтана', (tester) async {
     final api = rankApi(ranking(top, currentYear: 2027));
     await pumpApp(tester, api, size: const Size(360, 640), textScale: 1.3);
@@ -235,11 +246,6 @@ void main() {
     await tester.dragUntilVisible(find.text('Э.Мөнгөнхүү'), find.byType(ListView).last, const Offset(0, -100));
     await tester.tap(find.text('Э.Мөнгөнхүү'));
     await tester.pumpAndSettle();
-    expect(
-      tester.getBottomLeft(find.text('12/06')).dy,
-      lessThan(tester.getTopLeft(find.text('Нүүр')).dy),
-      reason: 'доод талын мөр нээхэд оноо нь харагдана',
-    );
     await tester.drag(find.byType(ListView).last, const Offset(0, 3000));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Онооны дүрэм'));

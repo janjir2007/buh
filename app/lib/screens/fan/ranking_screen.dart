@@ -321,6 +321,7 @@ class _RowState extends State<_Row> with AutomaticKeepAliveClientMixin {
     updateKeepAlive();
     // Нийт оноо өөрчлөгдсөн бол түүх нь хуучирсан
     if (widget.open && (!old.open || widget.row.total != old.row.total)) unawaited(_load());
+    if (widget.open && !old.open) _reveal();
   }
 
   Future<void> _load() async {
@@ -339,7 +340,9 @@ class _RowState extends State<_Row> with AutomaticKeepAliveClientMixin {
       _error = e;
     }
     _busy = false;
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _reveal();
   }
 
   @override
@@ -403,24 +406,23 @@ class _RowState extends State<_Row> with AutomaticKeepAliveClientMixin {
               ),
             ),
           ),
-          AnimatedSize(
-            duration: time,
-            alignment: Alignment.topCenter,
-            onEnd: _reveal,
-            child: open ? Padding(padding: const EdgeInsets.only(bottom: 14), child: _history(context)) : const SizedBox(width: double.infinity),
-          ),
+          if (open) Padding(padding: const EdgeInsets.only(bottom: 14), child: _history(context)),
         ],
       ),
     );
   }
 
   // Дэлгэцийн доод талын мөрийг нээхэд оноо нь далд үлдэхгүй
-  void _reveal() {
-    if (!widget.open) return;
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !widget.open) return;
     unawaited(
-      Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 200), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd),
+      Scrollable.ensureVisible(
+        context,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ),
     );
-  }
+  });
 
   Widget _history(BuildContext context) {
     if (_error != null) return Column(children: [StaleLine(_error), RetryButton(_load)]);
