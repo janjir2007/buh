@@ -1,4 +1,5 @@
 const multer = require('multer');
+const { ApiError } = require('../services/errors');
 
 function uniqueMessage(err) {
   const fields = Object.keys(err.fields || {}).join(',');
@@ -42,5 +43,5 @@ module.exports = (err, req, res, next) => {
   const [code, message] = status(err);
   if (code === 500) console.error(err);
   if (res.headersSent) return next(err);
-  res.status(code).json({ message });
+  res.status(code).json({ message, ...(err instanceof ApiError && err.errors && { errors: err.errors }) });
 };

@@ -6,6 +6,8 @@ module.exports = {
   TOURNAMENT_STATUSES: ['draft', 'registration', 'closed', 'live', 'finished', 'cancelled'],
   MATCH_STATUSES: ['pending', 'live', 'done'],
   REQUEST_STATUSES: ['pending', 'approved', 'rejected'],
+  // withdrawn: зөвшөөрөгдсөн бөхийг ажилтан оноолтоос өмнө хассан (reason-той)
+  ENTRY_STATUSES: ['pending', 'approved', 'rejected', 'withdrawn'],
   SOCIAL_PROVIDERS: ['google', 'facebook'],
   // Бөх өөрөө засах хүсэлт гаргаж болох талбарууд
   PROFILE_FIELDS: ['weight', 'height', 'aimag', 'sum', 'club', 'phone'],

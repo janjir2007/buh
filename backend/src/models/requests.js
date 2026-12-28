@@ -1,16 +1,16 @@
 // Холбоо шийддэг 4 хүсэлт. Батлах хүртэл нийтийн мэдээлэл өөрчлөгдөхгүй.
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
-const { REQUEST_STATUSES, PROFILE_FIELDS, TITLE_LEVELS } = require('../config/constants');
+const { ENTRY_STATUSES, REQUEST_STATUSES, PROFILE_FIELDS, TITLE_LEVELS } = require('../config/constants');
 const { need, str, int, oneOf } = require('./fields');
 
-const decision = () => ({
-  status: oneOf(REQUEST_STATUSES, 'pending'),
+const decision = (statuses = REQUEST_STATUSES) => ({
+  status: oneOf(statuses, 'pending'),
   reason: str(),
   decidedAt: { type: DataTypes.DATE, allowNull: true },
 });
 
-const Entry = sequelize.define('Entry', decision(), {
+const Entry = sequelize.define('Entry', decision(ENTRY_STATUSES), {
   indexes: [{ name: 'entries_tournament_idx', fields: ['tournament_id', 'status'] }],
 });
 

@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { REQUEST_STATUSES } = require('../../config/constants');
+const { ENTRY_STATUSES, REQUEST_STATUSES } = require('../../config/constants');
 const { TYPES, decide } = require('../../services/requests');
 const { sendPrivate } = require('../../services/files');
 const { notFound } = require('../../services/errors');
@@ -30,7 +30,7 @@ router.get('/counts', async (req, res) => {
 
 router.get('/:type', async (req, res) => {
   const { type } = req.params;
-  const status = queryEnum(req, 'status', REQUEST_STATUSES) ?? 'pending';
+  const status = queryEnum(req, 'status', type === 'entries' ? ENTRY_STATUSES : REQUEST_STATUSES) ?? 'pending';
   const tournamentId = type === 'entries' ? queryId(req, 'tournamentId') : undefined;
   res.json(await paginate(TYPES[type].Model, req, {
     where: { status, ...(tournamentId && { tournamentId }) }, include: INCLUDE[type], order: [['id', status === 'pending' ? 'ASC' : 'DESC']],

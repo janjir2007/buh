@@ -35,6 +35,13 @@ function checkValue(value, rule) {
     return n;
   }
 
+  // id-ийн жагсаалт. Давхардсаныг нэг болгоно.
+  if (type === 'ids') {
+    if (!Array.isArray(value) || !value.length) throw bad(`«${label}» жагсаалт хоосон байна.`);
+    if (value.length > rule.max) throw bad(`«${label}» хамгийн ихдээ ${rule.max} байна.`);
+    return [...new Set(value.map((id) => checkValue(id ?? '', { label, type: 'int', min: 1 })))];
+  }
+
   const text = checkText(value, rule);
   if (rule.enum && !rule.enum.includes(text)) throw bad(`«${label}» буруу утгатай байна.`);
   if (text && type === 'date' && !isDate(text)) throw bad(`«${label}» YYYY-MM-DD хэлбэртэй байх ёстой.`);

@@ -18,9 +18,11 @@ const CHECKS = {
 // Хүснэгтийн бүтцийг шинэчилнэ. Өгөгдөл устгахгүй. force зөвхөн тестэд (бүх хүснэгтийг дахин үүсгэнэ).
 async function migrate({ force = false } = {}) {
   await sequelize.sync(force ? { force: true } : { alter: true });
-  // Нэг бөх нэг тэмцээнд нэг л идэвхтэй хүсэлттэй (татгалзсан бол дахин илгээж болно)
-  await sequelize.query(`CREATE UNIQUE INDEX IF NOT EXISTS entries_active_uq
-    ON entries (tournament_id, wrestler_id) WHERE status <> 'rejected'`);
+  // Нэг бөх нэг тэмцээнд нэг л идэвхтэй бүртгэлтэй (татгалзсан, хассан бол дахин орж болно).
+  // Нөхцөл нь өөрчлөгдсөн байж болох тул дахин үүсгэнэ.
+  await sequelize.query('DROP INDEX IF EXISTS entries_active_uq');
+  await sequelize.query(`CREATE UNIQUE INDEX entries_active_uq
+    ON entries (tournament_id, wrestler_id) WHERE status IN ('pending', 'approved')`);
   for (const [table, columns] of Object.entries(PENDING_UNIQUE)) {
     await sequelize.query(`CREATE UNIQUE INDEX IF NOT EXISTS ${table}_pending_uq
       ON ${table} (${columns.join(', ')}) WHERE status = 'pending'`);

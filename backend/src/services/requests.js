@@ -2,7 +2,7 @@
 const { Entry, Match, ProfileChange, RoleRequest, Title, TitleRequest, User, Wrestler, WrestlerTitle } = require('../models');
 const { lockTournament } = require('./bracket');
 const { clock, today } = require('./dates');
-const { bad, conflict, notFound } = require('./errors');
+const { ApiError, bad, conflict, notFound } = require('./errors');
 const { validate } = require('./validate');
 const { registrationState } = require('./views');
 const audit = require('./audit');
@@ -39,6 +39,71 @@ function cancelEntry(wrestlerId, tournamentId) {
     if (!['registration', 'closed'].includes(t.status)) throw conflict('Тэмцээн эхэлсэн тул болих боломжгүй.');
     await assertNotDrawn(tournamentId, transaction);
     await entry.destroy({ transaction });
+  });
+}
+
+/* ---------- Ажилтан шууд нэмэх, хасах ---------- */
+
+// Бүртгэлийн үед эсвэл хаагдсаны дараа, оноолт хүртэл
+async function assertEditable(t, transaction) {
+  if (!['registration', 'closed'].includes(t.status)) throw conflict('Тэмцээний одоогийн төлөвт бөх нэмэх, хасах боломжгүй.');
+  await assertNotDrawn(t.id, transaction);
+}
+
+// Аппгүй бөхийг ч нэмнэ. Хүлээгдэж буй хүсэлттэй бол түүнийг нь батална.
+// Нэг нь ч болохгүй бол нэгийг ч нэмэхгүй, болохгүй бөх бүрийг шалтгаантай нь буцаана.
+function addEntries(tournamentId, wrestlerIds, admin) {
+  return tx(null, async (transaction) => {
+    const t = await lockTournament(tournamentId, transaction);
+    await assertEditable(t, transaction);
+    const wrestlers = new Map((await Wrestler.findAll({ where: { id: wrestlerIds }, transaction })).map((w) => [w.id, w]));
+    const active = await Entry.findAll({
+      where: { tournamentId, status: ['pending', 'approved'] }, lock: transaction.LOCK.UPDATE, transaction,
+    });
+    let free = t.size - active.filter((e) => e.status === 'approved').length;
+
+    const errors = [];
+    const pending = [];
+    const fresh = [];
+    for (const id of wrestlerIds) {
+      const entry = active.find((e) => e.wrestlerId === id);
+      const fail = (reason) => errors.push({ wrestlerId: id, name: wrestlers.get(id)?.name ?? null, reason });
+      if (!wrestlers.has(id)) fail('Бөх олдсонгүй.');
+      else if (entry?.status === 'approved') fail('Энэ тэмцээнд аль хэдийн орсон байна.');
+      else if (free <= 0) fail('Бөхийн тоо дүүрсэн байна.');
+      else {
+        free -= 1;
+        if (entry) pending.push(entry);
+        else fresh.push(id);
+      }
+    }
+    if (errors.length) {
+      const list = errors.slice(0, 5).map((e) => `${e.name ?? `№${e.wrestlerId}`}: ${e.reason}`).join(' ');
+      const more = errors.length > 5 ? ` Өөр ${errors.length - 5} бөх.` : '';
+      throw new ApiError(errors.some((e) => !e.name) ? 404 : 409, `Нэг ч бөх нэмээгүй. ${list}${more}`, errors);
+    }
+
+    const decision = { status: 'approved', decidedAt: clock.now(), decidedById: admin?.id ?? null };
+    for (const entry of pending) await entry.update(decision, { transaction });
+    await Entry.bulkCreate(fresh.map((wrestlerId) => ({ tournamentId, wrestlerId, ...decision })), { transaction });
+    await audit(admin, 'entry_add', 'tournament', tournamentId, {
+      wrestlerIds, approvedRequests: pending.map((e) => e.id),
+    }, transaction);
+  });
+}
+
+// Бичлэг, шалтгаан үлдэнэ: бөх аппаасаа харна. Дараа нь дахин нэмж болно (шинэ бичлэг).
+function withdrawEntry(tournamentId, wrestlerId, reason, admin) {
+  return tx(null, async (transaction) => {
+    const t = await lockTournament(tournamentId, transaction);
+    await assertEditable(t, transaction);
+    const entry = await Entry.findOne({
+      where: { tournamentId, wrestlerId, status: ['pending', 'approved'] }, lock: transaction.LOCK.UPDATE, transaction,
+    });
+    if (!entry) throw notFound('Энэ бөх тэмцээнд ороогүй байна.');
+    if (entry.status === 'pending') throw conflict('Энэ бөхийн хүсэлт хүлээгдэж байна. Хүсэлтүүд хэсгээс татгалзана уу.');
+    await entry.update({ status: 'withdrawn', reason, decidedAt: clock.now(), decidedById: admin?.id ?? null }, { transaction });
+    await audit(admin, 'entry_withdraw', 'tournament', tournamentId, { wrestlerId, reason }, transaction);
   });
 }
 
@@ -173,5 +238,5 @@ async function decide(type, id, { approve, reason = '', admin, options = {} }) {
 }
 
 module.exports = {
-  TYPES, FIELD_RULES, approvedCount, submitEntry, cancelEntry, submitRole, submitTitle, submitProfileChange, decide,
+  TYPES, FIELD_RULES, approvedCount, submitEntry, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, submitProfileChange, decide,
 };

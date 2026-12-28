@@ -1,7 +1,8 @@
 const router = require('express').Router();
 const { Entry, Tournament } = require('../../models');
-const { TOURNAMENT_STATUSES, REQUEST_STATUSES } = require('../../config/constants');
+const { ENTRY_STATUSES, MAX_TOURNAMENT_SIZE, TOURNAMENT_STATUSES } = require('../../config/constants');
 const bracket = require('../../services/bracket');
+const { addEntries, withdrawEntry } = require('../../services/requests');
 const service = require('../../services/tournaments');
 const { validate, findOr404, paginate, parseId, queryEnum, searchWhere } = require('../../services/validate');
 const { card } = require('../../services/views');
@@ -52,10 +53,22 @@ router.post('/:id/swap', async (req, res) => {
 
 router.get('/:id/entries', async (req, res) => {
   const t = await findOr404(Tournament, req.params.id);
-  const status = queryEnum(req, 'status', REQUEST_STATUSES);
+  const status = queryEnum(req, 'status', ENTRY_STATUSES);
   res.json(await paginate(Entry, req, {
     where: { tournamentId: t.id, ...(status && { status }) }, include: [{ association: 'wrestler', include: ['title'] }], order: [['id', 'ASC']],
   }, (rows) => rows.map((e) => ({ id: e.id, status: e.status, reason: e.reason, createdAt: e.createdAt, wrestler: card(e.wrestler) }))));
+});
+
+// Ажилтан шууд нэмэх (аппгүй бөх ч болно), хасах. Оноолт хүртэл.
+router.post('/:id/entries', async (req, res) => {
+  const { wrestlerIds } = validate(req.body, { wrestlerIds: { label: 'Бөхчүүд', type: 'ids', required: true, max: MAX_TOURNAMENT_SIZE } });
+  await addEntries(parseId(req.params.id), wrestlerIds, req.admin);
+  res.status(201).json(await detail(req.params.id));
+});
+router.delete('/:id/entries/:wrestlerId', async (req, res) => {
+  const { reason } = validate(req.body, { reason: { label: 'Шалтгаан', required: true, max: 500 } });
+  await withdrawEntry(parseId(req.params.id), parseId(req.params.wrestlerId), reason, req.admin);
+  res.json(await detail(req.params.id));
 });
 
 module.exports = router;
