@@ -1,0 +1,145 @@
+const router = require('express').Router();
+const { Op } = require('sequelize');
+const { Entry, Match, ProfileChange, Title, TitleRequest, Tournament } = require('../../models');
+const bracket = require('../../services/bracket');
+const { notFound } = require('../../services/errors');
+const { withPrivate } = require('../../services/files');
+const { pointHistory, rankOf } = require('../../services/ranking');
+const { seasonRecord } = require('../../services/records');
+const { cancelEntry, submitEntry, submitProfileChange, submitTitle } = require('../../services/requests');
+const { sides, matchesOf, upcoming, withCounts } = require('../../services/tournaments');
+const { validate, parseId } = require('../../services/validate');
+const { bio, card, matchView, titleView, tournamentView } = require('../../services/views');
+const { bouts, nextTitle, titlesOf } = require('../../services/wrestlers');
+const upload = require('../../middleware/upload');
+
+// Зөвхөн req.wrestler буюу нэвтэрсэн бөхийн өөрийнх нь мэдээлэл. Бөхийн id-г хүсэлтээс хэзээ ч уншихгүй.
+
+const entryView = (e) => (e ? { status: e.status, reason: e.reason, createdAt: e.createdAt } : null);
+
+// Удахгүй болох тэмцээнүүд + миний хүсэлт (сүүлийнх нь)
+async function upcomingFor(wrestlerId) {
+  const list = await withCounts(await upcoming());
+  const entries = await Entry.findAll({ where: { wrestlerId, tournamentId: list.map((t) => t.id) }, order: [['id', 'ASC']] });
+  return list.map((t) => ({ ...t, entry: entryView(entries.filter((e) => e.tournamentId === t.id).at(-1)) }));
+}
+
+async function matchDay(id) {
+  // Явагдаж буй тэмцээн дэх миний хамгийн сүүлийн барилдаан
+  const last = await Match.findOne({
+    where: { [Op.or]: [{ redId: id }, { blueId: id }] },
+    include: [...sides, { association: 'tournament', where: { status: 'live' } }],
+    order: [[{ model: Tournament, as: 'tournament' }, 'startedAt', 'DESC'], ['round', 'DESC']],
+  });
+  if (!last) return null;
+  const { tournament } = last;
+  const today = await bouts(id, { tournamentId: tournament.id, limit: 20 });
+  const base = { tournament: tournamentView(tournament), beatenToday: today.filter((b) => b.won) };
+  if (last.status !== 'done') {
+    const round = await matchesOf(tournament.id, { round: last.round });
+    const mine = last.redId === id;
+    return {
+      state: 'match_day',
+      ...base,
+      round: last.round,
+      match: { id: last.id, status: last.status, startedAt: last.startedAt, opponent: card(mine ? last.blue : last.red) },
+      readyAt: mine ? last.redReadyAt : last.blueReadyAt,
+      now: round.filter((m) => m.status === 'live' && m.id !== last.id).map(matchView),
+      // Надаас өмнө эхлээгүй байгаа барилдаан. 0 бол "Дараагийнх нь та".
+      ahead: round.filter((m) => m.status === 'pending' && m.position < last.position).length,
+    };
+  }
+  if (last.winnerId !== id) {
+    return { state: 'out', ...base, round: last.round, lostTo: card(last.redId === id ? last.blue : last.red) };
+  }
+  const champion = last.round === tournament.currentRound
+    && await Match.count({ where: { tournamentId: tournament.id, round: last.round } }) === 1;
+  return {
+    state: 'won',
+    ...base,
+    champion,
+    round: last.round,
+    nextRound: champion ? null : last.round + 1,
+    beaten: last.bye ? null : card(last.redId === id ? last.blue : last.red),
+  };
+}
+
+router.get('/home', async (req, res) => {
+  const w = req.wrestler;
+  const day = await matchDay(w.id);
+  if (day) return res.json({ wrestler: bio(w), ...day });
+  const [rank, season, tournaments, next, recent] = await Promise.all([
+    rankOf(w.id), seasonRecord(w.id), upcomingFor(w.id), nextTitle(w), bouts(w.id, { limit: 3 }),
+  ]);
+  return res.json({ wrestler: bio(w), state: 'normal', rank, season, nextTournament: tournaments[0] ?? null, nextTitle: next, recent });
+});
+
+router.get('/tournaments', async (req, res) => res.json(await upcomingFor(req.wrestler.id)));
+
+// Миний оролцсон, хүсэлт илгээсэн бүх тэмцээн
+router.get('/entries', async (req, res) => {
+  const rows = await Entry.findAll({ where: { wrestlerId: req.wrestler.id }, include: ['tournament'], order: [['id', 'DESC']], limit: 50 });
+  res.json(rows.map((e) => ({ ...entryView(e), tournament: tournamentView(e.tournament) })));
+});
+
+router.post('/tournaments/:id/entry', async (req, res) => {
+  res.status(201).json(entryView(await submitEntry(req.wrestler.id, parseId(req.params.id))));
+});
+router.delete('/tournaments/:id/entry', async (req, res) => {
+  await cancelEntry(req.wrestler.id, parseId(req.params.id));
+  res.json({ message: 'Хүсэлтээ цуцаллаа.' });
+});
+
+const ready = (value) => async (req, res) => {
+  const m = await bracket.setReady(req.wrestler.id, value);
+  res.json({ matchId: m.id, readyAt: m.redId === req.wrestler.id ? m.redReadyAt : m.blueReadyAt });
+};
+router.post('/ready', ready(true));
+router.delete('/ready', ready(false));
+
+router.get('/record', async (req, res) => {
+  const { id } = req.wrestler;
+  const rank = await rankOf(id);
+  const [season, points, titles, matches] = await Promise.all([seasonRecord(id), pointHistory(id, rank.year), titlesOf(id), bouts(id, { limit: 50 })]);
+  res.json({ rank, season, points, titles, bouts: matches });
+});
+
+router.get('/titles', async (req, res) => res.json((await Title.findAll({ order: [['order', 'ASC']] })).map(titleView)));
+
+const titleRequestView = (r) => ({
+  id: r.id, title: titleView(r.title), year: r.year, naadam: r.naadam, status: r.status, reason: r.reason, createdAt: r.createdAt,
+});
+router.get('/title-requests', async (req, res) => {
+  const rows = await TitleRequest.findAll({ where: { wrestlerId: req.wrestler.id }, include: ['title'], order: [['id', 'DESC']] });
+  res.json(rows.map(titleRequestView));
+});
+router.post('/title-requests', upload, async (req, res) => {
+  const data = validate(req.body, {
+    titleId: { label: 'Цол', type: 'int', required: true },
+    year: { label: 'Авсан он', type: 'int', required: true, min: 1950 },
+    naadam: { label: 'Аль наадам', required: true, max: 200 },
+  });
+  const row = await submitTitle(req.wrestler.id, data, (create) => withPrivate(req.file, create));
+  res.status(201).json(titleRequestView(await row.reload({ include: ['title'] })));
+});
+
+const changeView = ({ id, field, oldValue, newValue, status, reason, createdAt }) => ({ id, field, oldValue, newValue, status, reason, createdAt });
+router.get('/profile', async (req, res) => {
+  const pending = await ProfileChange.findAll({ where: { wrestlerId: req.wrestler.id, status: 'pending' }, order: [['id', 'ASC']] });
+  // Өөрийнх нь утас: зөвхөн өөрт нь
+  res.json({ ...bio(req.wrestler), phone: req.user.phone, pending: pending.map(changeView) });
+});
+router.get('/profile-changes', async (req, res) => {
+  const rows = await ProfileChange.findAll({ where: { wrestlerId: req.wrestler.id }, order: [['id', 'DESC']], limit: 50 });
+  res.json(rows.map(changeView));
+});
+router.post('/profile-changes', async (req, res) => {
+  res.status(201).json(changeView(await submitProfileChange(req.wrestler, req.user, req.body)));
+});
+router.delete('/profile-changes/:id', async (req, res) => {
+  const n = await ProfileChange.destroy({ where: { id: parseId(req.params.id), wrestlerId: req.wrestler.id, status: 'pending' } });
+  if (!n) throw notFound('Хүсэлт олдсонгүй.');
+  res.json({ message: 'Хүсэлтээ цуцаллаа.' });
+});
+
+module.exports = router;
