@@ -1,12 +1,12 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { ArrowDown, Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { useConfirm } from "@/components/confirm";
 import { DrawEditor, Pairs } from "@/components/draw";
-import { SelectField } from "@/components/fields";
+import { SearchBox, SelectField } from "@/components/fields";
 import { FormError } from "@/components/modal";
 import { PageView } from "@/components/page";
 import { Empty, ErrorState, Loading, Pill } from "@/components/states";
@@ -74,6 +74,21 @@ function Board({ t, refresh, onSending, blocked }: BoardProps) {
   const round = t.currentRound;
   const shown = useShownMatch(matches, blocked);
   usePhotos(matches);
+  const [query, setQuery] = useState("");
+  const cardRef = useRef<HTMLElement>(null);
+  const listY = useRef(0);
+  // On a tablet the list is below the card: bring the card up, and remember the place in the list.
+  // The card arrives under the finger, so its buttons rest first.
+  const pick = (id: number) => {
+    listY.current = window.scrollY;
+    shown.startRest();
+    shown.choose(id);
+    cardRef.current?.scrollIntoView({ block: "nearest" });
+  };
+  const backToList = () => {
+    const top = cardRef.current!.getBoundingClientRect().bottom + window.scrollY;
+    window.scrollTo(0, Math.max(listY.current, top));
+  };
 
   if (t.status !== "live") {
     return (
@@ -184,8 +199,8 @@ function Board({ t, refresh, onSending, blocked }: BoardProps) {
 
   return (
     <>
-      <div className="cols" style={{ marginTop: 0 }}>
-        <section className="wide">
+      <div className="cols board">
+        <section className="wide" ref={cardRef}>
           {t.finalDone && lastWinner ? (
             <div className="gold-box">
               <Avatar photo={lastWinner.photo} size={150} />
@@ -233,12 +248,18 @@ function Board({ t, refresh, onSending, blocked }: BoardProps) {
                 waiting={blocked.includes(shown.m.id)}
                 resting={shown.resting}
                 startRest={shown.startRest}
+                onWin={() => setQuery("")}
                 refresh={refresh}
                 onSending={onSending}
               />
             )
           )}
           {undoBar}
+          {matches.length > 8 && (
+            <button type="button" className="btn soft to-list" onClick={backToList}>
+              <ArrowDown size={20} aria-hidden /> Жагсаалт руу буцах
+            </button>
+          )}
           {!t.roundStarted && (
             <button
               type="button"
@@ -269,7 +290,7 @@ function Board({ t, refresh, onSending, blocked }: BoardProps) {
             </button>
           )}
         </section>
-        <RoundList matches={matches} blocked={blocked} shown={shown.m?.id} onPick={shown.choose} />
+        <RoundList key={round} matches={matches} blocked={blocked} shown={shown.m?.id} onPick={pick} query={query} onQuery={setQuery} />
       </div>
       {dialog}
     </>
@@ -298,11 +319,14 @@ function useShownMatch(matches: Match[], blocked: number[]) {
   return { m, choose, resting: rest > 0, startRest: () => setRest((n) => n + 1) };
 }
 
-// Load the whole round's photos early: they must be there when the connection drops
+// Load the photos of the coming matches early: they must be there when the connection drops.
+// Not the whole round: with 1024 wrestlers that would hold up everything else.
+const PHOTOS_AHEAD = 32;
 function usePhotos(matches: Match[]) {
   const kept = useRef(new Map<string, HTMLImageElement>());
   useEffect(() => {
-    for (const c of matches.flatMap((m) => [m.red, m.blue])) {
+    const coming = [...matches.filter((m) => m.status === "live"), ...matches.filter((m) => m.status === "pending")].slice(0, PHOTOS_AHEAD);
+    for (const c of coming.flatMap((m) => [m.red, m.blue])) {
       const src = photoSrc(c?.photo);
       if (!src || kept.current.has(src)) continue;
       const img = new Image();
@@ -313,9 +337,9 @@ function usePhotos(matches: Match[]) {
   }, [matches]);
 }
 
-type ArenaProps = Omit<BoardProps, "blocked"> & { m: Match; total: number; waiting: boolean; resting: boolean; startRest: () => void };
+type ArenaProps = Omit<BoardProps, "blocked"> & { m: Match; total: number; waiting: boolean; resting: boolean; startRest: () => void; onWin: () => void };
 
-function Arena({ t, m, total, waiting, resting, startRest, refresh, onSending }: ArenaProps) {
+function Arena({ t, m, total, waiting, resting, startRest, onWin, refresh, onSending }: ArenaProps) {
   const lastTap = useRef(0);
   const [failed, setFailed] = useState<{ id: number; text: string } | null>(null);
   const setError = (text: string | null) => setFailed(text ? { id: m.id, text } : null);
@@ -326,6 +350,7 @@ function Arena({ t, m, total, waiting, resting, startRest, refresh, onSending }:
     if (lastTap.current && at - lastTap.current < TAP_REST) return;
     lastTap.current = at;
     startRest();
+    onWin();
     setError(null);
     void run(async () => {
       const item = toUnsent(m, winner.id, t.name);
@@ -398,7 +423,17 @@ function Arena({ t, m, total, waiting, resting, startRest, refresh, onSending }:
   );
 }
 
-function RoundList({ matches, blocked, shown, onPick }: { matches: Match[]; blocked: number[]; shown?: number; onPick: (id: number) => void }) {
+type RoundListProps = { matches: Match[]; blocked: number[]; shown?: number; onPick: (id: number) => void; query: string; onQuery: (q: string) => void };
+
+// Live first, then next. Finished ones are folded away, unless the search finds them.
+function RoundList({ matches, blocked, shown, onPick, query, onQuery }: RoundListProps) {
+  const [showDone, setShowDone] = useState(false);
+  const text = query.toLocaleLowerCase("mn");
+  const found = text ? matches.filter((m) => [m.red, m.blue].some((c) => c?.name.toLocaleLowerCase("mn").includes(text))) : matches;
+  const by = (status: Match["status"]) => found.filter((m) => m.status === status);
+  const done = by("done");
+  const open = [...by("live"), ...by("pending")];
+
   const name = (m: Match, c: Card, readyAt: string | null) => {
     const won = m.winnerId === c.id;
     return (
@@ -409,34 +444,48 @@ function RoundList({ matches, blocked, shown, onPick }: { matches: Match[]; bloc
       </span>
     );
   };
+  const names = (m: Match) => (
+    <span className="names">
+      {name(m, m.red, m.redReadyAt)}
+      {m.blue ? name(m, m.blue, m.blueReadyAt) : <span className="lost">Чөлөөтэй давсан</span>}
+    </span>
+  );
   return (
     <section className="side">
-      <h2>Энэ даваа</h2>
-      <ul className="rows">
-        {matches.map((m) => {
-          const names = (
-            <span className="names">
-              {name(m, m.red, m.redReadyAt)}
-              {m.blue ? name(m, m.blue, m.blueReadyAt) : <span className="lost">Чөлөөтэй давсан</span>}
-            </span>
-          );
-          return (
+      <div className="list-head">
+        <h2>Энэ даваа</h2>
+        <SearchBox value={query} onChange={onQuery} label="Бөхийн нэрээр хайх" />
+      </div>
+      <div className="scroll">
+        {found.length === 0 && <Empty title="Ийм нэртэй бөх энэ даваанд алга" />}
+        <ul className="rows">
+          {open.map((m) => (
             <li key={m.id}>
-              {m.status === "done" ? (
+              <button type="button" aria-pressed={shown === m.id} disabled={blocked.includes(m.id)} onClick={() => onPick(m.id)}>
+                {names(m)}
+                {blocked.includes(m.id) ? <Pill>Илгээгдээгүй</Pill> : m.status === "live" ? <Pill tone="red">Одоо</Pill> : <Pill tone="gold">Дараа нь</Pill>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {done.length > 0 && !text && (
+          <button type="button" className="btn soft fold" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+            Дууссан ({done.length}) <ChevronDown size={20} aria-hidden />
+          </button>
+        )}
+        {(showDone || text) && (
+          <ul className="rows">
+            {done.map((m) => (
+              <li key={m.id}>
                 <div className="bout">
-                  {names}
+                  {names(m)}
                   <Pill>Дууссан</Pill>
                 </div>
-              ) : (
-                <button type="button" aria-pressed={shown === m.id} disabled={blocked.includes(m.id)} onClick={() => onPick(m.id)}>
-                  {names}
-                  {blocked.includes(m.id) ? <Pill>Илгээгдээгүй</Pill> : m.status === "live" ? <Pill tone="red">Одоо</Pill> : <Pill tone="gold">Дараа нь</Pill>}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

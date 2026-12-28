@@ -47,14 +47,19 @@ export const matchesOf = async (id: number): Promise<Match[]> => {
 
 export async function makeWrestlers(n: number, prefix = "Бөх") {
   const tag = uid();
-  return Promise.all(Array.from({ length: n }, (_, i) => call<{ id: number; name: string }>("POST", "/wrestlers", { name: `${prefix}${i + 1} ${tag}`, aimag: "Туршилт" })));
+  const made: { id: number; name: string }[] = [];
+  while (made.length < n) {
+    const from = made.length;
+    made.push(...(await Promise.all(Array.from({ length: Math.min(64, n - from) }, (_, i) => call<{ id: number; name: string }>("POST", "/wrestlers", { name: `${prefix}${from + i + 1} ${tag}`, aimag: "Туршилт" })))));
+  }
+  return made;
 }
 
 // n wrestlers, registration closed; with live: drawn, confirmed and started
 export async function makeTournament(n: number, { live = false, close = true } = {}) {
   const wrestlers = await makeWrestlers(n);
   const { id: ruleId } = (await call<{ id: number }[]>("GET", "/point-rules"))[0];
-  const t = await call<{ id: number; name: string }>("POST", "/tournaments", { name: `Цом ${uid()}`, date: day(1), location: "Танхим", size: 64, pointRuleId: ruleId, publish: true });
+  const t = await call<{ id: number; name: string }>("POST", "/tournaments", { name: `Цом ${uid()}`, date: day(1), location: "Танхим", size: Math.max(64, n), pointRuleId: ruleId, publish: true });
   if (n) await call("POST", `/tournaments/${t.id}/entries`, { wrestlerIds: wrestlers.map((w) => w.id) });
   if (close || live) await call("POST", `/tournaments/${t.id}/close`);
   if (live) {
@@ -76,4 +81,6 @@ export async function expectNoSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
 export const win = (page: Page, name: string) => page.getByRole("button", { name: `${name}: Энэ ялсан` });
+export const search = (page: Page) => page.getByRole("searchbox", { name: "Бөхийн нэрээр хайх" });
+export const row = (page: Page, name: string) => page.locator(".rows").getByRole("button", { name });
 export const dialog = (page: Page) => page.getByRole("dialog");

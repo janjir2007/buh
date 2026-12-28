@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { call, dialog, get, loginAs, makeTournament, matchesOf, playRound, result, STAFF, win } from "./helpers";
+import { call, dialog, get, loginAs, makeTournament, matchesOf, playRound, result, row, search, STAFF, win } from "./helpers";
 
 test("result: one tap saves, undo names the pair, winner and round", async ({ page }) => {
   const t = await makeTournament(4, { live: true });
@@ -52,6 +52,7 @@ test("any match can be chosen, and polling keeps it on screen", async ({ page })
   await expect(page.locator(".arena").getByText("Одоо")).toBeVisible();
   // Another mat finishes meanwhile
   await result(ms[0], ms[0].red.id, STAFF);
+  await page.getByRole("button", { name: "Дууссан (1)" }).click({ timeout: 8000 });
   await expect(page.locator(".rows .won")).toContainText(ms[0].red.name, { timeout: 8000 });
   await expect(win(page, ms[2].red.name)).toBeVisible();
 });
@@ -204,4 +205,118 @@ test("result conflict: someone was faster by a moment", async ({ page }) => {
   });
   await win(page, m1.red.name).click();
   await expect(page.locator(".unsent")).toContainText(`Өөр дүн орсон байна: ${m1.blue!.name} ялсан`);
+});
+
+test("64 wrestlers: live, next, finished in order; search; match 20 opens with both buttons in view", async ({ page }) => {
+  const t = await makeTournament(64, { live: true });
+  const ms = await matchesOf(t.id);
+  await result(ms[0]);
+  await result(ms[1]);
+  for (const i of [9, 4]) await call("POST", `/matches/${ms[i].id}/start`);
+  await loginAs(page, `/results?t=${t.id}`);
+  const rows = page.locator(".rows li");
+  await expect(rows).toHaveCount(30);
+  await expect(rows.nth(0)).toContainText(ms[4].red.name);
+  await expect(rows.nth(1)).toContainText(ms[9].red.name);
+  await expect(rows.nth(2)).toContainText(ms[2].red.name);
+  const finished = page.getByRole("button", { name: "Дууссан (2)" });
+  await expect(finished).toHaveAttribute("aria-expanded", "false");
+  await finished.click();
+  await expect(rows).toHaveCount(32);
+  await expect(rows.nth(30)).toContainText(ms[0].red.name);
+  await finished.click();
+  await expect(rows).toHaveCount(30);
+
+  // Far down the list, without the search
+  const m = ms[19];
+  const seen = async () => {
+    for (const c of [m.red, m.blue!]) await expect(win(page, c.name)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".undo")).toBeInViewport({ ratio: 1 });
+  };
+  await row(page, m.red.name).scrollIntoViewIfNeeded();
+  if (page.viewportSize()!.width >= 1280) {
+    // Only the list scrolls
+    await expect(page.locator(".arena")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  }
+  // A quick double tap opens the match and never picks a winner
+  await row(page, m.red.name).dblclick();
+  await seen();
+  if (page.viewportSize()!.width < 1280) {
+    // Back to the list, where the next pick is
+    await page.getByRole("button", { name: "Жагсаалт руу буцах" }).click();
+    await expect(search(page)).toBeInViewport({ ratio: 1 });
+    await expect(row(page, m.red.name)).toBeInViewport({ ratio: 1 });
+    await expect(win(page, m.red.name)).not.toBeInViewport();
+  }
+
+  // By either name, also in small letters
+  await search(page).fill(m.blue!.name.toLowerCase());
+  await expect(rows).toHaveCount(1);
+  await row(page, m.blue!.name).click();
+  await seen();
+  await expect(win(page, m.red.name)).toBeEnabled();
+  expect((await matchesOf(t.id))[19].status).toBe("pending");
+  await win(page, m.red.name).click();
+  await expect(page.locator(".undo")).toContainText(m.red.name);
+  // The search is over: the whole list is back
+  await expect(search(page)).toHaveValue("");
+  await expect(rows).toHaveCount(29);
+
+  // A finished match is found too; an unknown name says so
+  await search(page).fill(m.blue!.name);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator(".won")).toContainText(m.red.name);
+  await search(page).fill("Байхгүй");
+  await expect(page.getByText("Ийм нэртэй бөх энэ даваанд алга")).toBeVisible();
+});
+
+test("1024 wrestlers: 512 matches stay fast", async ({ page }) => {
+  test.setTimeout(120_000);
+  const t = await makeTournament(1024, { live: true });
+  const ms = await matchesOf(t.id);
+  const loaded = Date.now();
+  await loginAs(page, `/results?t=${t.id}`);
+  const rows = page.locator(".rows li");
+  await expect(rows).toHaveCount(512);
+  const times: Record<string, number> = { load: Date.now() - loaded };
+  // Measured in the browser: from the tap until the page has drawn the answer
+  const timed = async (name: string, max: number, act: () => Promise<unknown>) => {
+    const from = Date.now();
+    await act();
+    times[name] = Date.now() - from;
+    expect(times[name], name).toBeLessThan(max);
+  };
+  const m = ms[400];
+  await timed("search", 1500, async () => {
+    await search(page).fill(m.red.name);
+    await expect(rows).toHaveCount(1);
+  });
+  await timed("clear", 1500, async () => {
+    await search(page).fill("");
+    await expect(rows).toHaveCount(512);
+  });
+  await row(page, m.red.name).scrollIntoViewIfNeeded();
+  await timed("pick", 1000, async () => {
+    await row(page, m.red.name).click();
+    await expect(win(page, m.blue!.name)).toBeInViewport({ ratio: 1 });
+  });
+  await expect(win(page, m.red.name)).toBeEnabled();
+  await timed("result", 2000, async () => {
+    await win(page, m.red.name).click();
+    await expect(page.locator(".undo")).toContainText(m.red.name);
+  });
+  // The refresh every 5 seconds must not freeze the page
+  const longest = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let max = 0;
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => (max = Math.max(max, e.duration)))).observe({ type: "longtask" });
+        setTimeout(() => resolve(max), 7000);
+      }),
+  );
+  times.longestFreeze = Math.round(longest);
+  expect(longest).toBeLessThan(200);
+  console.log(`512 matches, ms: ${JSON.stringify(times)}`);
 });

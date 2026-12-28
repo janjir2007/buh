@@ -148,6 +148,25 @@ svg { flex: none; }
 .rows .names .won { font-weight: 700; color: var(--blue); }
 .rows .names .lost { font-weight: 400; color: var(--mute); }
 .arrived-tag { padding: 1px 8px; border-radius: 7px; background: var(--gold); color: var(--ink); font-size: 14px; font-weight: 700; }
+.rows button:focus-visible { outline-offset: -3px; }
+.board { margin-top: 0; }
+.board > .wide { scroll-margin: 16px; }
+.list-head { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: #fff; }
+.list-head .search { margin-top: 10px; }
+.fold, .to-list { width: 100%; margin-top: 14px; }
+.fold svg { transition: transform .15s; }
+.fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Зэрэгцэх өргөнтэй бол карт, "Буцаах" үргэлж харагдана, зөвхөн жагсаалт гүйнэ */
+@media (min-width: 1080px) {
+  .main:has(.board) { display: flex; flex-direction: column; min-height: 100dvh; }
+  .main > :has(> .board) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  /* Жагсаалт өндөрт нөлөөлөхгүй (contain: size): картнаас үлдсэн өндрийг дүүргэнэ */
+  .board { flex: 1 0 auto; flex-wrap: nowrap; align-items: stretch; }
+  .board > .side { contain: size; display: flex; flex-direction: column; }
+  .board .scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
+  .list-head { position: static; padding-top: 0; }
+  .to-list { display: none; }
+}
 .offline { margin: 0 0 18px; padding: 12px 18px; border-radius: 14px; background: #fdecee; color: var(--error); font-weight: 600; }
 .unsent { margin-bottom: 18px; padding: 18px 20px; border-radius: 18px; background: var(--error); color: #fff; }
 .unsent.info { background: var(--pale-gold); color: var(--ink); }

@@ -17,7 +17,7 @@ export function Avatar({ photo, size = 60, ring }: { photo: string | null | unde
     <span className={`avatar${ring ? ` ring-${ring}` : ""}`} style={{ width: size, height: size }}>
       {src && failed !== src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" onError={() => setFailed(src)} />
+        <img src={src} alt="" loading={size < 100 ? "lazy" : undefined} onError={() => setFailed(src)} />
       ) : (
         <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 100">
           <circle cx="50" cy="40" r="18" fill="#8A91AE" />

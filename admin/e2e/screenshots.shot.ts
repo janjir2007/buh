@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import path from "node:path";
-import { call, dialog, expectNoSideScroll, get, loginAs, matchesOf, playRound, win } from "./helpers";
+import { call, dialog, expectNoSideScroll, get, loginAs, makeTournament, matchesOf, playRound, result, row, search, win } from "./helpers";
 
 // npm run screenshots → admin/screenshots/<width>-<name>.png (git-ignored)
 const SIZES = [
@@ -103,4 +103,26 @@ test("screenshots", async ({ page, context }) => {
   await shoot(page, "07-results-final");
   await page.getByRole("button", { name: "Тэмцээн дуусгах" }).click();
   await shoot(page, "08-results-finish-confirm");
+
+  // 64 wrestlers, as staff see them: only the visible part of the page
+  const big = await makeTournament(64, { live: true });
+  const ms = await matchesOf(big.id);
+  for (const m of ms.slice(0, 6)) await result(m);
+  for (const m of ms.slice(6, 9)) await call("POST", `/matches/${m.id}/start`);
+  const m20 = ms[19];
+  const view = (name: string) => page.screenshot({ path: path.join(__dirname, "..", "screenshots", `${page.viewportSize()!.width}-${name}.png`), animations: "disabled" });
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/results?t=${big.id}`);
+    await row(page, m20.red.name).scrollIntoViewIfNeeded();
+    await view("50-results-64-list");
+    await row(page, m20.red.name).click();
+    await expect(win(page, m20.red.name)).toBeEnabled();
+    await expect(win(page, m20.blue!.name)).toBeInViewport({ ratio: 1 });
+    await view("51-results-64-match-20");
+    await search(page).fill(m20.red.name);
+    await expect(page.locator(".rows li")).toHaveCount(1);
+    await search(page).scrollIntoViewIfNeeded();
+    await view("52-results-64-search");
+  }
 });
