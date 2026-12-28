@@ -4,7 +4,7 @@ const { MAX_TOURNAMENT_SIZE } = require('../config/constants');
 const { drawKey, hasStarted, lockTournament } = require('./bracket');
 const { approvedCount } = require('./requests');
 const { matchView, tournamentView } = require('./views');
-const { bad, conflict } = require('./errors');
+const { bad, conflict, notFound } = require('./errors');
 const { today } = require('./dates');
 const { validate } = require('./validate');
 const audit = require('./audit');
@@ -100,48 +100,85 @@ const matchesOf = (tournamentId, where = {}) => Match.findAll({
   where: { tournamentId, ...where }, include: sides, order: [['round', 'ASC'], ['position', 'ASC']],
 });
 
-// Нэг тэмцээний явц. Нийтэд зөвхөн батлагдсан даваа гарна.
-// admin: батлаагүй оноолтыг ч харна, view нь нэмэлт талбартай.
-// onlyCurrent: 5 секунд тутмын шинэчлэлтэд зөвхөн одоогийн даваа (1024 бөхтэй тэмцээн хөнгөн байна).
-async function progress(t, { view = matchView, admin = false, onlyCurrent = false } = {}) {
+const fullMatches = async (t, ids, view) => new Map(
+  (ids.length ? await matchesOf(t.id, { id: [...new Set(ids)] }) : []).map((m) => [m.id, view(m)]),
+);
+const isDone = (m) => m.status === 'done';
+
+// Бүх барилдааны хөнгөн мөр ба тоо. Бөхийн мэдээллийг зөвхөн хэрэгтэй барилдаанд нь дараа ачаална.
+async function skeleton(t) {
   const all = await Match.findAll({
     where: { tournamentId: t.id }, attributes: ['id', 'round', 'position', 'redId', 'blueId', 'status', 'bye', 'resultNo'], order: [['round', 'ASC'], ['position', 'ASC']], raw: true,
   });
   const wrestlers = all.filter((m) => m.round === 1).reduce((n, m) => n + (m.bye ? 1 : 2), 0);
-  const losses = all.filter((m) => m.status === 'done' && !m.bye).length;
-  const results = all.filter((m) => m.resultNo).sort((a, b) => b.resultNo - a.resultNo);
-  const round = t.currentRound || 1;
-  const visible = all.filter((m) => (admin || m.round <= t.confirmedRound) && (!onlyCurrent || m.round === round));
-  const last = results.slice(0, onlyCurrent ? 1 : 5).map((m) => m.id);
-  const ids = [...new Set([...visible.map((m) => m.id), ...last])];
-  const full = new Map((ids.length ? await matchesOf(t.id, { id: ids }) : []).map((m) => [m.id, view(m)]));
+  return {
+    all,
+    results: all.filter((m) => m.resultNo).sort((a, b) => b.resultNo - a.resultNo),
+    counts: {
+      wrestlers,
+      remaining: wrestlers - all.filter((m) => isDone(m) && !m.bye).length,
+      totalRounds: wrestlers ? Math.ceil(Math.log2(wrestlers)) : 0,
+    },
+  };
+}
+
+const roundsOf = (matches) => [...new Set(matches.map((m) => m.round))].map((r) => {
+  const rows = matches.filter((m) => m.round === r);
+  return { round: r, total: rows.length, done: rows.filter(isDone).length };
+});
+
+// Нийтэд: тойм, дээр нь asked өгвөл нэг давааны бүх барилдаан ('current' эсвэл дугаар).
+// Зөвхөн батлагдсан даваа: батлаагүй оноолт байгаа үед "одоогийн" нь өмнөх даваа хэвээр.
+// Апп 5 секунд тутам ачаалдаг тул next, lastResults цөөн байна.
+const SHORT = 3;
+async function publicProgress(t, asked) {
+  const { all, results, counts } = await skeleton(t);
+  const shown = Math.min(t.currentRound, t.confirmedRound);
+  const visible = all.filter((m) => m.round <= shown);
+  const round = asked === 'current' ? shown : asked;
+  if (round > shown) throw notFound('Энэ давааны оноолт хараахан гараагүй байна.');
+  const current = visible.filter((m) => m.round === shown);
   // Цуцлагдсан тэмцээнд "одоо барилдаж байна" гэж харуулахгүй
-  const now = visible.filter((m) => t.status === 'live' && m.round === t.currentRound);
-  const pick = (status) => now.filter((m) => m.status === status).map((m) => full.get(m.id));
-  const common = {
-    wrestlers,
-    remaining: wrestlers - losses,
-    totalRounds: wrestlers ? Math.ceil(Math.log2(wrestlers)) : 0,
-    live: pick('live'),
-    next: pick('pending'),
-    lastResults: last.map((id) => full.get(id)),
-    rounds: [...new Set(visible.map((m) => m.round))].map((r) => {
-      const matches = visible.filter((m) => m.round === r);
-      return { round: r, total: matches.length, done: matches.filter((m) => m.status === 'done').length, matches: matches.map((m) => full.get(m.id)) };
+  const pick = (status) => (t.status === 'live' ? current.filter((m) => m.status === status) : []);
+  const live = pick('live');
+  const pending = pick('pending');
+  const next = pending.slice(0, SHORT);
+  const last = results.slice(0, SHORT);
+  const listed = round ? visible.filter((m) => m.round === round) : [];
+  const full = await fullMatches(t, [...live, ...next, ...last, ...listed].map((m) => m.id), matchView);
+  const views = (rows) => rows.map((m) => full.get(m.id));
+  return {
+    ...counts,
+    counts: shown ? { round: shown, total: current.length, done: current.filter(isDone).length, live: live.length, pending: pending.length } : null,
+    live: views(live),
+    next: views(next),
+    lastResults: views(last),
+    ...(asked !== undefined && {
+      rounds: roundsOf(visible),
+      round: round ? { ...roundsOf(listed)[0], matches: views(listed) } : null,
     }),
   };
-  if (!admin) return common;
+}
+
+// Админд: батлаагүй оноолтыг ч харна, view нь нэмэлт талбартай.
+// onlyCurrent: 5 секунд тутмын шинэчлэлтэд зөвхөн одоогийн даваа. Барилдаан бүр хариунд нэг удаа (lastResult-аас бусад нь).
+async function adminProgress(t, { view, onlyCurrent = false }) {
+  const { all, results, counts } = await skeleton(t);
+  const round = t.currentRound || 1;
+  const visible = all.filter((m) => !onlyCurrent || m.round === round);
+  const full = await fullMatches(t, [...visible, ...results.slice(0, 1)].map((m) => m.id), view);
   const current = all.filter((m) => m.round === round);
   const started = hasStarted(current);
   const lastResult = results[0] ? full.get(results[0].id) : null;
   return {
-    ...common,
+    ...counts,
+    rounds: roundsOf(visible).map((r) => ({ ...r, matches: visible.filter((m) => m.round === r.round).map((m) => full.get(m.id)) })),
     drawn: all.length > 0,
     drawKey: current.length ? drawKey(current) : null,
     roundStarted: started,
     lastResult,
     canUndo: t.status === 'live' && Boolean(lastResult) && (lastResult.round === t.currentRound || !started),
-    finalDone: t.status === 'live' && current.length === 1 && current[0].status === 'done',
+    finalDone: t.status === 'live' && current.length === 1 && isDone(current[0]),
   };
 }
 
@@ -158,5 +195,5 @@ const upcoming = () => Tournament.findAll({
 });
 
 module.exports = {
-  PUBLIC, sides, withChampion, ACTIONS, create, update, transition, remove, matchesOf, progress, withCounts, liveTournament, upcoming,
+  PUBLIC, sides, withChampion, ACTIONS, create, update, transition, remove, matchesOf, publicProgress, adminProgress, withCounts, liveTournament, upcoming,
 };

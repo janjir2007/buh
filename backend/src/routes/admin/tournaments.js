@@ -12,7 +12,7 @@ async function detail(id, onlyCurrent = false) {
   const t = await findOr404(Tournament, id, { include: service.withChampion }, 'Тэмцээн олдсонгүй.');
   const [view] = await service.withCounts([t]);
   const pending = await Entry.count({ where: { tournamentId: t.id, status: 'pending' } });
-  return { ...view, pointRuleId: t.pointRuleId, pendingEntries: pending, ...await service.progress(t, { view: adminMatch, admin: true, onlyCurrent }) };
+  return { ...view, pointRuleId: t.pointRuleId, pendingEntries: pending, ...await service.adminProgress(t, { view: adminMatch, onlyCurrent }) };
 }
 
 router.get('/', async (req, res) => {

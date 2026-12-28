@@ -85,7 +85,9 @@ test('нүүр: амьд тэмцээн, дараагийнх', async () => {
   assert.deepEqual(t.rounds.map((r) => [r.total, r.done]), [[32, 32], [16, 16], [8, 8], [4, 2]]);
   // demo-data.json-ийн хосуудтай яг ижил
   const name = Object.fromEntries(h.demo.wrestlers.map((w) => [w.no, w.name]));
-  assert.deepEqual(t.rounds.map((r) => r.matches.map((m) => [m.red.name, m.blue.name])),
+  assert.equal(t.round.round, 4);
+  const rounds = await Promise.all(t.rounds.map(async (r) => (await get(`/api/app/tournaments/${t.id}?round=${r.round}`)).round));
+  assert.deepEqual(rounds.map((r) => r.matches.map((m) => [m.red.name, m.blue.name])),
     h.demo.liveTournament.rounds.map((r) => r.matches.map((m) => [name[m.red], name[m.blue]])));
 });
 
@@ -112,7 +114,7 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 409);
   const id = home.tournament.id;
   const hidden = await get(`/api/app/tournaments/${id}`);
-  assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.next.length, hidden.remaining], [5, false, 4, 0, 4]);
+  assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.round.round, hidden.next.length, hidden.remaining], [5, false, 4, 4, 0, 4]);
   assert.equal((await get('/api/app/home')).live.next.length, 0);
   assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id });
 

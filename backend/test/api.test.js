@@ -208,7 +208,7 @@ test('админ: тэмцээн үүсгэхээс дуусгах хүртэл 
   assert.equal((await post(`tournaments/${t.id}/start`, { drawKey: 'x' })).status, 409);
   t = (await post(`tournaments/${t.id}/start`, { drawKey: drawn.drawKey })).body;
   assert.equal(t.status, 'live');
-  const m = t.next[0];
+  const m = t.rounds[0].matches.find((x) => x.status === 'pending');
   assert.equal((await post(`matches/${m.id}/start`)).body.match.status, 'live');
   assert.equal((await post(`matches/${m.id}/result`, { winnerId: 999999 })).status, 400);
   assert.equal((await post(`matches/${m.id}/result`, { winnerId: m.red.id })).body.roundDone, true);
@@ -216,7 +216,7 @@ test('админ: тэмцээн үүсгэхээс дуусгах хүртэл 
   assert.equal((await post(`matches/${m.id}/undo`)).status, 200);
   assert.equal((await post(`matches/${m.id}/result`, { winnerId: m.blue.id })).status, 200);
   t = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body;
-  const final = t.next[0];
+  const [final] = t.rounds[1].matches;
   assert.equal((await post(`matches/${final.id}/result`, { winnerId: final.red.id })).status, 409); // батлаагүй
   assert.equal((await post(`tournaments/${t.id}/confirm-round`, { round: 2, drawKey: t.drawKey })).status, 200);
   assert.equal((await post(`tournaments/${t.id}/finish`)).status, 409);
@@ -233,7 +233,7 @@ test('"Ирлээ" админд харагдана', async () => {
   await db.Entry.create({ tournamentId: t.id, wrestlerId: me.w.id, status: 'approved' });
   await h.begin(t.id);
   assert.ok((await api('POST', '/api/app/bukh/ready', { token: me.token })).body.readyAt);
-  const [m] = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body.next;
+  const [m] = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body.rounds[0].matches;
   assert.ok(m.red.id === me.w.id ? m.redReadyAt && !m.blueReadyAt : m.blueReadyAt && !m.redReadyAt);
   assert.equal((await api('DELETE', '/api/app/bukh/ready', { token: me.token })).body.readyAt, null);
 });

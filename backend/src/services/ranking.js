@@ -14,24 +14,38 @@ const totalsSql = `SELECT wrestler_id AS id, SUM(points)::int AS total FROM poin
   WHERE date >= :from AND date <= :to GROUP BY wrestler_id HAVING SUM(points) > 0`;
 const range = (year) => ({ from: `${year}-01-01`, to: `${year}-12-31` });
 
+const byName = new Intl.Collator('mn');
+
 // Тэнцвэл ижил байр (4, 4, 6). level: зөвхөн улсын / аймгийн цолтой бөхчүүд дунд байр эзлүүлнэ.
 async function getRanking({ year: asked, level } = {}) {
   const year = asked ?? await rankingYear();
-  const totals = new Map((await select(totalsSql, range(year))).map((r) => [r.id, r.total]));
-  const wrestlers = (await Wrestler.findAll({ where: { id: [...totals.keys()] }, include: ['title'] }))
-    .filter((w) => !level || w.title?.level === level);
+  const rows = await ranked(await select(totalsSql, range(year)), level);
+  const history = new Map(rows.map((r) => [r.wrestler.id, []]));
   const entries = await PointEntry.findAll({
-    where: { wrestlerId: wrestlers.map((w) => w.id), ...yearWhere(year) }, order: [['date', 'ASC'], ['id', 'ASC']],
+    where: { wrestlerId: [...history.keys()], ...yearWhere(year) }, attributes: ['wrestlerId', 'date', 'points'], order: [['date', 'ASC'], ['id', 'ASC']], raw: true,
   });
+  for (const { wrestlerId, date, points } of entries) history.get(wrestlerId).push({ date, points });
+  return { year, currentYear: currentYear(), items: rows.map((r) => ({ ...r, history: history.get(r.wrestler.id) })) };
+}
+
+// Нүүр хуудас байнга ачаалдаг: эхний n-д багтах оноотой бөхийг л уншина
+async function topRanking(n) {
+  const year = await rankingYear();
+  const totals = await select(totalsSql, range(year));
+  const least = totals.map((r) => r.total).sort((a, b) => b - a)[n - 1] ?? 0;
+  const rows = await ranked(totals.filter((r) => r.total >= least));
+  return { year, currentYear: currentYear(), top: rows.slice(0, n) };
+}
+
+async function ranked(totals, level) {
+  const total = new Map(totals.map((r) => [r.id, r.total]));
+  const wrestlers = (await Wrestler.findAll({ where: { id: [...total.keys()] }, include: ['title'] }))
+    .filter((w) => !level || w.title?.level === level);
   const rows = wrestlers
-    .map((w) => ({ wrestler: card(w), total: totals.get(w.id) }))
-    .sort((a, b) => b.total - a.total || a.wrestler.name.localeCompare(b.wrestler.name, 'mn'));
-  const items = rows.map((r) => ({
-    rank: rows.findIndex((x) => x.total === r.total) + 1,
-    ...r,
-    history: entries.filter((e) => e.wrestlerId === r.wrestler.id).map(({ date, points }) => ({ date, points })),
-  }));
-  return { year, currentYear: currentYear(), items };
+    .map((w) => ({ rank: 0, wrestler: card(w), total: total.get(w.id) }))
+    .sort((a, b) => b.total - a.total || byName.compare(a.wrestler.name, b.wrestler.name));
+  rows.forEach((r, i) => { r.rank = i && rows[i - 1].total === r.total ? rows[i - 1].rank : i + 1; });
+  return rows;
 }
 
 function yearWhere(year) {
@@ -54,4 +68,4 @@ async function pointHistory(wrestlerId, year) {
   return rows.map((e) => ({ date: e.date, points: e.points, tournament: e.tournament?.name ?? null }));
 }
 
-module.exports = { getRanking, rankOf, pointHistory, rankingYear };
+module.exports = { getRanking, topRanking, rankOf, pointHistory, rankingYear };
