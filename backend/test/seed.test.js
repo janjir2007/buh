@@ -74,6 +74,8 @@ test('бөхийн хуудас дизайнтай таарна', async () => {
 test('нүүр: амьд тэмцээн, дараагийнх', async () => {
   const home = await get('/api/app/home');
   assert.equal(home.state, 'live');
+  assert.equal(home.serverTime, new Date(DAY).toISOString());
+  assert.equal(home.live.finalWinner, null);
   assert.equal(home.live.remaining, 6);
   assert.deepEqual(home.live.live.map((m) => [m.red.name, m.blue.name]), [['Э.Мөнгөнхүү', 'С.Бүргэдхүү']]);
   assert.deepEqual(home.live.next.map((m) => [m.red.name, m.blue.name]), [['Ж.Хасбаатар', 'О.Ундрахбилэг']]);
@@ -116,7 +118,7 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   const hidden = await get(`/api/app/tournaments/${id}`);
   assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.round.round, hidden.next.length, hidden.remaining], [5, false, 4, 4, 0, 4]);
   assert.equal((await get('/api/app/home')).live.next.length, 0);
-  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id });
+  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id, wins: 4 });
 
   const post = (action, body) => h.api('POST', `/api/admin/tournaments/${id}/${action}`, { token: admin, body });
   const draw = (await h.api('GET', `/api/admin/tournaments/${id}?round=current`, { token: admin })).body;

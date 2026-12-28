@@ -3,7 +3,7 @@ const { Entry, Match, PointRule, Tournament, TournamentReminder } = require('../
 const { MAX_TOURNAMENT_SIZE } = require('../config/constants');
 const { drawKey, hasStarted, lockTournament } = require('./bracket');
 const { approvedCount } = require('./requests');
-const { matchView, tournamentView } = require('./views');
+const { card, matchView, tournamentView } = require('./views');
 const { bad, conflict, notFound } = require('./errors');
 const { today } = require('./dates');
 const { validate } = require('./validate');
@@ -165,6 +165,7 @@ async function publicProgress(t, asked) {
   const current = visible.filter((m) => m.round === shown);
   // Цуцлагдсан тэмцээнд "одоо барилдаж байна" гэж харуулахгүй
   const pick = (status) => (t.status === 'live' ? current.filter((m) => m.status === status) : []);
+  const finalMatch = t.status === 'live' && current.length === 1 && isDone(current[0]) ? current[0] : null;
   const live = pick('live');
   const pending = pick('pending');
   const next = pending.slice(0, SHORT);
@@ -178,6 +179,8 @@ async function publicProgress(t, asked) {
     live: views(live),
     next: views(next),
     lastResults: views(last),
+    // Финал дууссан: ажилтан "Тэмцээн дуусгах" дарахаас өмнө ч ялагчийг харуулна
+    finalWinner: t.champion ? card(t.champion) : finalMatch && card((await Match.findByPk(finalMatch.id, { include: [{ association: 'winner', include: ['title'] }] })).winner),
     ...(asked !== undefined && {
       rounds: roundsOf(visible),
       round: round ? { ...roundsOf(listed)[0], matches: views(listed) } : null,
@@ -213,12 +216,20 @@ async function withCounts(list) {
   return list.map((t) => ({ ...tournamentView(t), registered: rows.filter((r) => r.tournamentId === t.id).length }));
 }
 
-const liveTournament = () => Tournament.findOne({ where: { status: 'live' }, include: withChampion, order: [['startedAt', 'DESC']] });
+// Нүүрний тэмцээн: явагдаж буй, эсвэл өнөөдөр дууссан (түрүү бөхийг тэр өдөртөө харуулна)
+async function homeTournament() {
+  const live = await Tournament.findOne({ where: { status: 'live' }, include: withChampion, order: [['startedAt', 'DESC']] });
+  if (live) return live;
+  const last = await Tournament.findOne({
+    where: { status: 'finished', finishedAt: { [Op.ne]: null } }, include: withChampion, order: [['finishedAt', 'DESC']],
+  });
+  return last && today(last.finishedAt) === today() ? last : null;
+}
 
 const upcoming = () => Tournament.findAll({
   where: { status: UPCOMING, date: { [Op.gte]: today() } }, order: [['date', 'ASC'], ['id', 'ASC']],
 });
 
 module.exports = {
-  PUBLIC, sides, withChampion, ACTIONS, create, update, transition, remove, matchesOf, publicProgress, adminProgress, withCounts, liveTournament, upcoming, setReminder, remindersOf,
+  PUBLIC, sides, withChampion, ACTIONS, create, update, transition, remove, matchesOf, publicProgress, adminProgress, withCounts, homeTournament, upcoming, setReminder, remindersOf,
 };

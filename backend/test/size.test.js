@@ -142,3 +142,28 @@ test('батлаагүй оноолт нийтэд хэзээ ч гарахгү�
   await bracket.unconfirmRound(t.id);
   await hidden();
 });
+
+test('финал: ялагч шууд гарна, буцаавал алга болно, дууссан өдрөө нүүрэнд үлдэнэ', async () => {
+  await db.Tournament.update({ status: 'cancelled' }, { where: { id: t.id } });
+  const { t: cup } = await h.tournament({ n: 2 });
+  await h.begin(cup.id);
+  const [final] = await db.Match.findAll({ where: { tournamentId: cup.id } });
+  const live = async () => (await get('/api/app/home')).live;
+  assert.equal((await live()).finalWinner, null);
+  await bracket.setResult(final.id, final.blueId);
+  assert.equal((await live()).finalWinner.id, final.blueId);
+  const page = await get(`/api/app/tournaments/${cup.id}`);
+  assert.equal(page.finalWinner.id, final.blueId);
+  assert.ok(Math.abs(Date.parse(page.serverTime) - Date.now()) < 5000);
+  await bracket.undoResult(final.id);
+  assert.equal((await live()).finalWinner, null);
+  await bracket.setResult(final.id, final.redId);
+  await bracket.finish(cup.id);
+  let home = await get('/api/app/home');
+  assert.deepEqual([home.state, home.live.id, home.live.status, home.live.finalWinner.id, home.live.live], ['live', cup.id, 'finished', final.redId, []]);
+  // Маргааш нь энгийн нүүр
+  h.at(Date.now() + 86400000);
+  home = await get('/api/app/home');
+  h.realTime();
+  assert.deepEqual([home.state, home.live, home.lastChampion.wrestler.id], ['quiet', null, final.redId]);
+});

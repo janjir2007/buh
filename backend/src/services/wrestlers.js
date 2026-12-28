@@ -24,7 +24,8 @@ async function bouts(id, { limit = 10, tournamentId } = {}) {
   return rows.map(bout(id));
 }
 
-// Явагдаж буй тэмцээн дэх байдал: Map(id → { state, round, tournamentId }).
+// Явагдаж буй тэмцээн дэх байдал: Map(id → { state, round, tournamentId, wins }).
+// wins: энэ тэмцээнд хэдэн бөх хаясан (чөлөөтэй давсан орохгүй).
 // live = барилдаж байна, next = дараагийн барилдаан нь тодорсон, advanced = давсан, өрсөлдөгч тодроогүй, out = хасагдсан
 async function standings(ids) {
   const rows = await Match.findAll({
@@ -39,7 +40,9 @@ async function standings(ids) {
       if (!ids.includes(id)) continue;
       const won = m.winnerId === id;
       const state = m.status === 'live' ? 'live' : m.status === 'pending' ? 'next' : won ? 'advanced' : 'out';
-      out.set(id, { state, round: state === 'advanced' ? m.round + 1 : m.round, tournamentId: m.tournamentId });
+      const before = out.get(id);
+      const sameCup = before?.tournamentId === m.tournamentId;
+      out.set(id, { state, round: state === 'advanced' ? m.round + 1 : m.round, tournamentId: m.tournamentId, wins: (sameCup ? before.wins : 0) + (won && !m.bye ? 1 : 0) });
     }
   }
   return out;

@@ -5,21 +5,26 @@ const { totals } = require('../../services/points');
 const { getRanking, pointHistory, rankOf, rankingYear } = require('../../services/ranking');
 const { seasonRecord } = require('../../services/records');
 const { bio, card, tournamentView } = require('../../services/views');
-const { PUBLIC, withChampion, liveTournament, publicProgress, upcoming, withCounts } = require('../../services/tournaments');
+const { PUBLIC, withChampion, homeTournament, publicProgress, upcoming, withCounts } = require('../../services/tournaments');
 const { bouts, naadamOf, standings, titlesOf } = require('../../services/wrestlers');
+const { clock } = require('../../services/dates');
 const { bad, notFound } = require('../../services/errors');
 const { findOr404, pageResult, paginate, paging, queryEnum, queryId, queryText, searchWhere } = require('../../services/validate');
 
 // Бүгд нэвтрэлтгүй. Хариунд зөвхөн services/views.js-д нэрлэсэн талбар гарна.
 
+// Утасны цаг буруу байж болно: барилдааны цагийг апп үүнээс тоолно
+const serverTime = () => clock.now().toISOString();
+
 router.get('/home', async (req, res) => {
   const [live, soon, last, ranking] = await Promise.all([
-    liveTournament(),
+    homeTournament(),
     upcoming(),
     Tournament.findOne({ where: { status: 'finished' }, include: withChampion, order: [['date', 'DESC'], ['id', 'DESC']] }),
     getRanking({ limit: 3 }),
   ]);
   res.json({
+    serverTime: serverTime(),
     state: live ? 'live' : 'quiet',
     // Зөвхөн тойм: апп 5 секунд тутам ачаална. Давааны бүх хос tournaments/:id-д.
     live: live && { ...tournamentView(live), ...await publicProgress(live) },
@@ -43,7 +48,7 @@ router.get('/tournaments/:id', async (req, res) => {
   const t = await findOr404(Tournament, req.params.id, { include: withChampion });
   if (t.status === 'draft') throw notFound();
   const [view] = await withCounts([t]);
-  res.json({ ...view, ...await publicProgress(t, round ?? 'current') });
+  res.json({ serverTime: serverTime(), ...view, ...await publicProgress(t, round ?? 'current') });
 });
 
 router.get('/wrestlers', async (req, res) => {
