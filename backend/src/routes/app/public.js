@@ -2,13 +2,13 @@ const router = require('express').Router();
 const { PointRule, Title, Tournament, Wrestler } = require('../../models');
 const { TITLE_LEVELS } = require('../../config/constants');
 const { totals } = require('../../services/points');
-const { getRanking, rankOf, topRanking } = require('../../services/ranking');
+const { getRanking, pointHistory, rankOf, rankingYear } = require('../../services/ranking');
 const { seasonRecord } = require('../../services/records');
 const { bio, card, tournamentView } = require('../../services/views');
 const { PUBLIC, withChampion, liveTournament, publicProgress, upcoming, withCounts } = require('../../services/tournaments');
 const { bouts, naadamOf, standings, titlesOf } = require('../../services/wrestlers');
 const { bad, notFound } = require('../../services/errors');
-const { findOr404, paginate, queryEnum, queryId, queryText, searchWhere } = require('../../services/validate');
+const { findOr404, pageResult, paginate, paging, queryEnum, queryId, queryText, searchWhere } = require('../../services/validate');
 
 // Бүгд нэвтрэлтгүй. Хариунд зөвхөн services/views.js-д нэрлэсэн талбар гарна.
 
@@ -17,7 +17,7 @@ router.get('/home', async (req, res) => {
     liveTournament(),
     upcoming(),
     Tournament.findOne({ where: { status: 'finished' }, include: withChampion, order: [['date', 'DESC'], ['id', 'DESC']] }),
-    topRanking(3),
+    getRanking({ limit: 3 }),
   ]);
   res.json({
     state: live ? 'live' : 'quiet',
@@ -25,7 +25,7 @@ router.get('/home', async (req, res) => {
     live: live && { ...tournamentView(live), ...await publicProgress(live) },
     upcoming: await withCounts(soon.slice(0, 5)),
     lastChampion: last && { tournament: { id: last.id, name: last.name, date: last.date }, wrestler: card(last.champion) },
-    ranking,
+    ranking: { year: ranking.year, currentYear: ranking.currentYear, top: ranking.items },
   });
 });
 
@@ -76,11 +76,25 @@ router.get('/wrestlers/:id', async (req, res) => {
   });
 });
 
-router.get('/ranking', async (req, res) => {
-  const level = queryEnum(req, 'level', ['uls', 'aimag']);
+function queryYear(req) {
   const text = queryText(req, 'year');
   if (text !== undefined && !/^(19|20)\d{2}$/.test(text)) throw bad('Он буруу байна.');
-  res.json(await getRanking({ level, year: text && Number(text) }));
+  return text && Number(text);
+}
+
+// Дараагийн хуудсыг эхний хуудасны year-тэй нь асууна: жил солигдоход жагсаалт дундаасаа өөрчлөгдөхгүй
+router.get('/ranking', async (req, res) => {
+  const level = queryEnum(req, 'level', ['uls', 'aimag']);
+  const p = paging(req);
+  const { year, currentYear, items, total } = await getRanking({ level, year: queryYear(req), limit: p.limit, offset: p.offset });
+  res.json({ year, currentYear, ...pageResult(items, total, p) });
+});
+
+// Чансааны нэг мөрийг нээхэд
+router.get('/wrestlers/:id/points', async (req, res) => {
+  const w = await findOr404(Wrestler, req.params.id, {}, 'Бөх олдсонгүй.');
+  const year = queryYear(req) ?? await rankingYear();
+  res.json({ year, items: await pointHistory(w.id, year) });
 });
 
 router.get('/point-rules', async (req, res) => {

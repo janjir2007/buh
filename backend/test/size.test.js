@@ -23,7 +23,7 @@ test.before(async () => {
   const list = await db.Wrestler.bulkCreate(Array.from({ length: 1024 }, (_, i) => ({
     name: `Б.Мөнхбаярсайхан${i}`, aimag: 'Баян-Өлгий', titleId: title.id, photo: `wrestler-photo-0123456789abcdef-${i}.jpg`,
   })));
-  await db.PointEntry.bulkCreate(list.map((w, i) => ({ wrestlerId: w.id, date: h.today(), points: i + 1, source: 'import' })));
+  await db.PointEntry.bulkCreate(list.map((w, i) => ({ wrestlerId: w.id, date: h.today(), points: i === 973 ? 975 : i + 1, source: 'import' })));
   ({ t } = await h.tournament({ size: 1024 }));
   await db.Entry.bulkCreate(list.map((w) => ({ tournamentId: t.id, wrestlerId: w.id, status: 'approved' })));
   await h.begin(t.id);
@@ -52,9 +52,41 @@ test('home чансааны эхний 3-т зориулж бүх бөхийг �
   const home = await get('/api/app/home');
   db.Wrestler.removeHook('afterFind', 'count');
   assert.ok(rows <= 3, `${rows} бөх`);
-  const full = (await get('/api/app/ranking')).items;
-  assert.equal(full.length, 1024);
-  assert.deepEqual(home.ranking.top, full.slice(0, 3).map(({ history, ...r }) => r));
+  assert.deepEqual(home.ranking.top, (await get('/api/app/ranking?limit=3')).items);
+});
+
+test('чансаа хуудсаар: тэнцсэн байр хуудасны зааг дээр ч зөв, хэн ч давхардахгүй, орхигдохгүй', async () => {
+  const all = [];
+  let pages = 1;
+  for (let page = 1; page <= pages; page++) {
+    const r = await get(`/api/app/ranking?limit=50&page=${page}`);
+    pages = r.pages;
+    assert.deepEqual([r.total, r.page, r.limit, r.year], [1024, page, 50, Number(h.today().slice(0, 4))]);
+    assert.ok(bytes(r) < 20 * 1024, `${bytes(r)} байт`);
+    all.push(...r.items);
+  }
+  assert.equal(pages, 21);
+  assert.equal(new Set(all.map((x) => x.wrestler.id)).size, 1024);
+  assert.deepEqual(Object.keys(all[0]).sort(), ['rank', 'total', 'wrestler']);
+  // 50, 51 дэх мөр тэнцсэн: 50, 50, 52
+  assert.deepEqual(all.slice(48, 52).map((x) => [x.rank, x.total]), [[49, 976], [50, 975], [50, 975], [52, 973]]);
+  for (const [i, x] of all.entries()) assert.equal(x.rank, all.findIndex((y) => y.total === x.total) + 1, `${i}`);
+  assert.deepEqual((await get('/api/app/ranking?limit=50&page=22')).items, []);
+  assert.equal((await api('GET', '/api/app/ranking?page=0')).status, 400);
+  const uls = await get('/api/app/ranking?level=uls');
+  assert.deepEqual([uls.total, uls.items], [0, []]);
+});
+
+test('онооны түүх: нэг бөхийнх, зөвхөн асуухад', async () => {
+  const [top] = (await get('/api/app/ranking?limit=1')).items;
+  const year = Number(h.today().slice(0, 4));
+  await db.PointEntry.create({ wrestlerId: top.wrestler.id, date: `${year - 1}-06-01`, points: 7, source: 'import' });
+  const now = await get(`/api/app/wrestlers/${top.wrestler.id}/points`);
+  assert.deepEqual(now, { year, items: [{ date: h.today(), points: 1024, tournament: null }] });
+  const old = await get(`/api/app/wrestlers/${top.wrestler.id}/points?year=${year - 1}`);
+  assert.deepEqual([old.year, old.items.map((x) => x.points)], [year - 1, [7]]);
+  assert.equal((await api('GET', '/api/app/wrestlers/999999/points')).status, 404);
+  assert.equal((await api('GET', `/api/app/wrestlers/${top.wrestler.id}/points?year=x`)).status, 400);
 });
 
 test('тэмцээний хуудас: тойм + нэг даваа', async () => {

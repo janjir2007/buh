@@ -28,17 +28,17 @@ const login = async (phone) => (await h.api('POST', '/api/app/auth/login', { bod
 const plain = (items) => items.map((r) => `${r.rank} ${r.wrestler?.name ?? r.name} ${r.total}`).sort();
 
 test('чансаа expectedRanking-тай яг таарна (4, 4, 6)', async () => {
-  const r = await get('/api/app/ranking');
+  const r = await get('/api/app/ranking?limit=100');
   assert.equal(r.year, 2026);
   assert.deepEqual(plain(r.items), plain(h.demo.expectedRanking));
-  const uls = await get('/api/app/ranking?level=uls');
+  const uls = await get('/api/app/ranking?level=uls&limit=100');
   assert.ok(uls.items.every((x) => x.wrestler.title.level === 'uls'));
   assert.equal(uls.items[0].rank, 1);
 });
 
 test('1-р сарын 1: чансаа, нүүр, бөхийн хуудас, миний амжилт бүгд 2026 хэвээр', async () => {
   h.at('2027-01-01T04:00:00Z');
-  const r = await get('/api/app/ranking');
+  const r = await get('/api/app/ranking?limit=100');
   assert.deepEqual([r.year, r.currentYear], [2026, 2027]);
   assert.deepEqual(plain(r.items), plain(h.demo.expectedRanking));
   assert.deepEqual((await get('/api/app/home')).ranking.year, 2026);
