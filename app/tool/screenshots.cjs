@@ -311,7 +311,7 @@ const PARTS = {
     await shot("75-reset-code", { rest: true });
   }],
   // Дагасан бөх ялахад: жинхэнэ дүн, буцаалт, хоёр бөх, финал
-  winner: [16, async ({ admin, home, open, tap, shot, each, wait, login, db, compare }) => {
+  winner: [16, async ({ admin, home, open, tap, shot, each, wait, login, db, compare, bottom }) => {
     const follow = (...ids) => db(`const u = await db.User.findOne({ where: { phone: "88110001" } });
       await db.Follow.destroy({ where: { userId: u.id } });
       await db.Follow.bulkCreate(${JSON.stringify(ids)}.map((wrestlerId) => ({ userId: u.id, wrestlerId })));`);
@@ -360,6 +360,18 @@ const PARTS = {
     await tap("Тэмцээний дүн");
     await gone();
     await shot("82-winner-to-results");
+
+    // Финал дууссан ч ажилтан тэмцээнийг дуусгаагүй байх үе
+    db(`await db.Tournament.update({ status: "live", finishedAt: null }, { where: { id: ${live.id} } });`);
+    await open();
+    await wait(1500);
+    await bottom();
+    await see("Түрүүлсэн");
+    await shot("83-champion-home");
+    await open(); // толгойн товч дээд талд
+    await tap("Миний хуудас");
+    await see("Түрүүлсэн");
+    await shot("84-champion-me");
   }],
   // Бөхийн нүүр: 4 төлөв, "Ирлээ" админд хүртэл, интернэтгүй, эрх хаагдах
   bukh: [17, async ({ admin, home, db, open, tap, shot, each, wait, login, block, hang, unblock, offline, reply, quiet, compare, see }) => {

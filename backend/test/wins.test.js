@@ -51,6 +51,39 @@ test('ялалт бүр барилдааны дугаартай; буцааха�
   assert.deepEqual(await wins(token), [[]]);
 });
 
+test('финалд ялсан нь тэмцээнийг дуусгах хүртэл "champion": дагасан жагсаалт, бөхийн хуудас; буцаавал дахин финалдаа', async () => {
+  const { t } = await h.tournament({ n: 8 });
+  await h.begin(t.id);
+  const token = await fan();
+  const [{ redId: id }] = await pending(t, 1);
+  await follow(token, { id });
+  const now = async () => {
+    const [f] = (await api('GET', '/api/app/me/follows', { token })).body;
+    const page = (await api('GET', `/api/app/wrestlers/${id}`)).body;
+    assert.deepEqual(page.now, f.now);
+    return f.now && [f.now.state, f.now.round, f.now.wins];
+  };
+  let last;
+  for (const round of [1, 2, 3]) {
+    const list = await pending(t, round);
+    for (const m of list) await bracket.setResult(m.id, m.blueId === id ? id : m.redId);
+    last = list[0];
+    // Хагас финалын дараа: финал нь ганц барилдаантай ч тэнд хараахан ялаагүй
+    if (round < 3) {
+      assert.deepEqual(await now(), ['advanced', round + 1, round]);
+      await bracket.confirmRound(t.id);
+    }
+  }
+  assert.deepEqual(await now(), ['champion', 3, 3]);
+  await follow(token, { id: last.redId === id ? last.blueId : last.redId });
+  assert.deepEqual((await api('GET', '/api/app/me/follows', { token })).body.map((f) => f.now.state), ['champion', 'out']);
+  await bracket.undoResult(last.id);
+  assert.deepEqual(await now(), ['live', 3, 2]);
+  await bracket.setResult(last.id, id);
+  await bracket.finish(t.id);
+  assert.equal(await now(), null);
+});
+
 test('чөлөөтэй давсан нь ялалт биш', async () => {
   const { t, list } = await h.tournament({ n: 3 });
   await h.begin(t.id);

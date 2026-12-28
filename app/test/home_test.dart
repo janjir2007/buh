@@ -94,6 +94,10 @@ void main() {
             ...card(8, 'Г.Сүлдбаатар'),
             'now': {'state': 'advanced', 'round': 5, 'wins': 2, 'tournamentId': 1, 'onlyToday': false},
           },
+          {
+            ...card(9, 'Б.Түрүү'),
+            'now': {'state': 'champion', 'round': 7, 'wins': 7, 'tournamentId': 1, 'onlyToday': true},
+          },
           {...chuluun, 'now': null},
         ],
       );
@@ -105,6 +109,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Өнөөдөр 4 ялалт'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Миний дагадаг бөх'), findsOneWidget);
       expect(find.text('Энэ тэмцээнд 2 ялалт', skipOffstage: false), findsOneWidget);
+      expect(find.text('Түрүүлсэн', skipOffstage: false), findsOneWidget);
+      expect(find.text('Өнөөдөр 7 ялалт', skipOffstage: false), findsNothing);
       expect(find.text('Хасагдсан'), findsNothing);
       await stop(tester);
     });

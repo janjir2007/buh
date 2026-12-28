@@ -367,6 +367,7 @@ class _FollowedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (text, color) = switch (f) {
       Followed(state: 'live') => ('Одоо барилдаж байна', C.error),
+      Followed(state: 'champion') => ('Түрүүлсэн', C.blue),
       Followed(state: 'out') => ('Хасагдсан', C.mute),
       Followed(:final wins) when wins > 0 => ('${sinceText(f.onlyToday)} $wins ялалт', C.mute),
       _ => ('${f.round}-р даваанд', C.mute),
