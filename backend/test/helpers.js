@@ -16,6 +16,7 @@ process.env.JWT_SECRET ||= crypto.randomBytes(32).toString('hex');
 const createDatabase = require('../src/createDb');
 const db = require('../src/models');
 const migrate = require('../src/migrate');
+const bracket = require('../src/services/bracket');
 const app = require('../src/app');
 const { clock, today, addDays } = require('../src/services/dates');
 const demo = require('../src/data/demo-data.json');
@@ -83,6 +84,12 @@ async function tournament({ n = 0, status = 'closed', ...fields } = {}) {
   return { t, list };
 }
 
+// Сугалаа + эхлүүлэх (1-р даваа баталгаажна)
+async function begin(id, { seed } = {}) {
+  await bracket.draw(id, { seed });
+  return bracket.start(id);
+}
+
 async function adminRow(role = 'owner') {
   const a = db.Admin.build({ username: `${role}${++seq}`, name: `Тест ${role}`, role });
   await a.setPassword('test-password-1');
@@ -93,5 +100,5 @@ const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(6
 
 module.exports = {
   setup, teardown, api, at, realTime, db, demo, today, addDays, nextIp, nextPhone,
-  pointRule, wrestler, wrestlers, tournament, adminRow, JPG, base: () => base,
+  begin, pointRule, wrestler, wrestlers, tournament, adminRow, JPG, base: () => base,
 };

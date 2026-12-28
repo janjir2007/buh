@@ -21,7 +21,7 @@ router.get('/home', async (req, res) => {
   ]);
   let current = null;
   if (live) {
-    const { rounds, lastResultId, ...rest } = await progress(live);
+    const { rounds, ...rest } = await progress(live);
     current = { ...tournamentView(live), ...rest };
   }
   res.json({
@@ -44,9 +44,8 @@ router.get('/tournaments/:id', async (req, res) => {
   const t = await findOr404(Tournament, req.params.id, { include: withChampion });
   if (t.status === 'draft') throw notFound();
   const [view] = await withCounts([t]);
-  // Эхлэхээс өмнөх оноолт урьдчилсан (админ сольж магадгүй) тул нийтлэхгүй
-  const { lastResultId, ...rest } = await progress(t);
-  res.json({ ...view, ...(t.currentRound ? rest : { wrestlers: 0, remaining: 0, totalRounds: 0, live: [], next: [], lastResults: [], rounds: [] }) });
+  // Батлаагүй оноолт (эхлэхээс өмнөх, дараагийн даваа) орохгүй
+  res.json({ ...view, ...await progress(t) });
 });
 
 router.get('/wrestlers', async (req, res) => {

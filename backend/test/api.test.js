@@ -126,7 +126,7 @@ test('нийтийн хариунд утас, userId, хувийн зураг х
 
   const { t, list } = await h.tournament({ n: 3 });
   await db.Entry.create({ tournamentId: t.id, wrestlerId: me.w.id, status: 'approved' });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   await bracket.setReady(me.w.id, true);
   await db.PointEntry.create({ wrestlerId: me.w.id, date: h.today(), points: 10, source: 'import' });
 
@@ -204,7 +204,9 @@ test('админ: тэмцээн үүсгэхээс дуусгах хүртэл 
   assert.equal((await post(`tournaments/${t.id}/draw`)).body.rounds[0].total, 2);
   // Эхлэхээс өмнөх оноолт нийтэд гарахгүй
   assert.deepEqual((await api('GET', `/api/app/tournaments/${t.id}`)).body.rounds, []);
-  t = (await post(`tournaments/${t.id}/start`)).body;
+  const drawn = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body;
+  assert.equal((await post(`tournaments/${t.id}/start`, { drawKey: 'x' })).status, 409);
+  t = (await post(`tournaments/${t.id}/start`, { drawKey: drawn.drawKey })).body;
   assert.equal(t.status, 'live');
   const m = t.next[0];
   assert.equal((await post(`matches/${m.id}/start`)).body.match.status, 'live');
@@ -215,6 +217,8 @@ test('админ: тэмцээн үүсгэхээс дуусгах хүртэл 
   assert.equal((await post(`matches/${m.id}/result`, { winnerId: m.blue.id })).status, 200);
   t = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body;
   const final = t.next[0];
+  assert.equal((await post(`matches/${final.id}/result`, { winnerId: final.red.id })).status, 409); // батлаагүй
+  assert.equal((await post(`tournaments/${t.id}/confirm-round`, { round: 2, drawKey: t.drawKey })).status, 200);
   assert.equal((await post(`tournaments/${t.id}/finish`)).status, 409);
   assert.equal((await post(`matches/${final.id}/result`, { winnerId: final.red.id })).body.final, true);
   assert.equal((await post(`tournaments/${t.id}/finish`)).body.champion.id, final.red.id);
@@ -227,7 +231,7 @@ test('"Ирлээ" админд харагдана', async () => {
   const me = await linked();
   const { t } = await h.tournament({ n: 1 });
   await db.Entry.create({ tournamentId: t.id, wrestlerId: me.w.id, status: 'approved' });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   assert.ok((await api('POST', '/api/app/bukh/ready', { token: me.token })).body.readyAt);
   const [m] = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body.next;
   assert.ok(m.red.id === me.w.id ? m.redReadyAt && !m.blueReadyAt : m.blueReadyAt && !m.redReadyAt);
@@ -268,4 +272,58 @@ test('буруу оролт 4xx, 500 биш', async () => {
   for (const url of ['wrestlers?page=0', 'ranking?year=abc', 'ranking?level=x', 'wrestlers?q=%00', 'wrestlers?q=a&q=b']) assert.equal((await api('GET', `/api/app/${url}`)).status, 400, url);
   assert.equal((await api('GET', '/api/app/wrestlers?q=%25')).body.total, 0);
   assert.equal((await api('GET', '/api/admin/requests/constructor', { token: staff })).status, 404);
+});
+
+test('илгээгдээгүй дүнг шалгах: GET match хэн, юу оруулсныг хэлнэ', async () => {
+  const { t } = await h.tournament({ n: 2 });
+  await h.begin(t.id);
+  const m = await db.Match.findOne({ where: { tournamentId: t.id } });
+  const url = `/api/admin/matches/${m.id}`;
+  const seen = { redId: m.redId, blueId: m.blueId, undoNo: 0 };
+  let r = (await api('GET', url, { token: staff })).body;
+  assert.deepEqual([r.match.status, r.match.undoNo, r.resultBy, r.tournament.roundConfirmed], ['pending', 0, null, true]);
+  await api('POST', `${url}/result`, { token: owner, body: { winnerId: m.blueId } });
+  r = (await api('GET', url, { token: staff })).body;
+  assert.deepEqual([r.match.winnerId, r.resultBy], [m.blueId, 'Тест owner']);
+  assert.equal((await api('POST', `${url}/result`, { token: staff, body: { winnerId: m.redId, ...seen } })).status, 409);
+  await api('POST', `${url}/undo`, { token: owner });
+  r = (await api('GET', url, { token: staff })).body;
+  assert.deepEqual([r.match.winnerId, r.match.undoNo, r.resultBy], [null, 1, null]);
+  assert.equal((await api('POST', `${url}/result`, { token: staff, body: { winnerId: m.redId, ...seen } })).status, 409);
+  assert.equal((await api('GET', '/api/admin/matches/999999', { token: staff })).status, 404);
+});
+
+test('цолны түүх: нэмэх, устгах, audit; устгахад одоогийн цолыг ажилтан сонгоно', async () => {
+  const [low, high] = await db.Title.bulkCreate([['Ц1', 101], ['Ц2', 102]].map(([name, order]) => ({ name, order, level: 'uls' })));
+  const w = await h.wrestler();
+  const url = `/api/admin/wrestlers/${w.id}/titles`;
+  const add = (titleId, year = 2020) => api('POST', url, { token: staff, body: { titleId, year, naadam: 'Улсын наадам' } });
+  assert.equal((await add(high.id)).status, 201);
+  assert.equal((await add(low.id)).body.wrestler.title.id, high.id); // доод цол одоогийнхыг бууруулахгүй
+  assert.equal((await add(high.id)).status, 409);
+  assert.equal((await add(999999)).status, 400);
+  assert.equal((await add(low.id, 2999)).status, 400);
+  const rows = (await api('GET', url, { token: staff })).body;
+  assert.equal(rows.length, 2);
+  const row = rows.find((x) => x.title.id === high.id);
+  const removed = await api('DELETE', `${url}/${row.id}`, { token: staff });
+  assert.deepEqual([removed.status, removed.body.titles.length, removed.body.wrestler.title.id], [200, 1, high.id]);
+  assert.equal((await api('DELETE', `${url}/${row.id}`, { token: staff })).status, 404);
+  // Өөр бөхийн мөрийг энэ хаягаар устгахгүй
+  const other = await h.wrestler();
+  assert.equal((await api('DELETE', `/api/admin/wrestlers/${other.id}/titles/${rows[0].id}`, { token: staff })).status, 404);
+  const chosen = await api('PUT', `/api/admin/wrestlers/${w.id}`, { token: staff, body: { titleId: low.id } });
+  assert.equal(chosen.body.title.id, low.id);
+  const log = await db.AuditLog.findAll({ where: { entity: 'wrestler', entityId: w.id, action: ['title_add', 'title_delete'] }, order: [['id', 'ASC']] });
+  assert.deepEqual(log.map((l) => [l.action, l.data.titleId]), [['title_add', high.id], ['title_add', low.id], ['title_delete', high.id]]);
+});
+
+test('бөхийг хэрэглэгчээс салгах: зөвхөн owner, хэнтэй холбогдсон нь админд харагдана', async () => {
+  const me = await linked();
+  const url = `/api/admin/wrestlers/${me.w.id}`;
+  assert.deepEqual((await api('GET', url, { token: staff })).body.user, { name: 'Тэмүүлэн', phone: me.phone });
+  assert.equal((await api('DELETE', `${url}/user`, { token: staff })).status, 403);
+  assert.equal((await api('DELETE', `${url}/user`, { token: owner })).body.linked, false);
+  assert.equal((await api('GET', '/api/app/bukh/home', { token: me.token })).status, 403);
+  assert.equal((await api('DELETE', `${url}/user`, { token: owner })).status, 409);
 });

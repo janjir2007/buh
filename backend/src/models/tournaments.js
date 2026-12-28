@@ -26,6 +26,8 @@ const Tournament = sequelize.define('Tournament', {
   status: oneOf(TOURNAMENT_STATUSES, 'draft'),
   // 0 = эхлээгүй
   currentRound: int(0),
+  // Ажилтан оноолтыг нь баталсан хамгийн сүүлийн даваа. currentRound-оос бага бол шинэ оноолт хараахан нууц.
+  confirmedRound: int(0),
   startedAt: time(),
   finishedAt: time(),
 }, { indexes: [{ name: 'tournaments_status_idx', fields: ['status', 'date'] }] });
@@ -41,6 +43,8 @@ const Match = sequelize.define('Match', {
   blueReadyAt: time(),
   // Дүн орсон дараалал: "сүүлийн дүн"-г цагаар биш энүүгээр тодорхойлно
   resultNo: maybeInt(),
+  // Дүн нь хэдэн удаа буцаагдсан: илгээгдээгүй хуучин дүнг таньж хаана
+  undoNo: int(0),
 }, {
   indexes: [
     { unique: true, name: 'matches_position_uq', fields: ['tournament_id', 'round', 'position'] },

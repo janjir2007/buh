@@ -60,7 +60,7 @@ test('жилийн дүн: импорт + барилдсан, bye орохгүй
   await SeasonRecord.create({ wrestlerId: list[0].id, year: 2025, wins: 99, losses: 99 });
   // Мөн жилийн импорт оноо дүнд нөлөөлөхгүй
   await PointEntry.create({ wrestlerId: list[0].id, date: '2026-05-01', points: 100, source: 'import' });
-  await bracket.start(t.id, { seed: 3 });
+  await h.begin(t.id, { seed: 3 });
   const round1 = await Match.findAll({ where: { tournamentId: t.id } });
   const bye = round1.find((m) => m.bye);
   const m = round1.find((x) => !x.bye);
@@ -76,6 +76,7 @@ test('жилийн дүн: импорт + барилдсан, bye орохгүй
   assert.deepEqual(await record(m.redId), [10, 5]);
   await bracket.setResult(m.id, m.redId);
   const [final] = await Match.findAll({ where: { tournamentId: t.id, round: 2 } });
+  await bracket.confirmRound(t.id);
   await bracket.setResult(final.id, bye.redId);
   const before = await record(bye.redId);
   assert.deepEqual(before, [11, 5]);

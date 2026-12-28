@@ -106,6 +106,30 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
 
   const live = (await get('/api/app/home')).live.live[0];
   assert.equal((await win(live.id, live.red.id)).body.roundDone, true);
+  // Даваа дууссан ч оноолтыг батлах хүртэл "Та яллаа": өрсөлдөгч нь хаана ч харагдахгүй
+  home = await get('/api/app/bukh/home', token);
+  assert.deepEqual([home.state, home.nextRound], ['won', 5]);
+  assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 409);
+  const id = home.tournament.id;
+  const hidden = await get(`/api/app/tournaments/${id}`);
+  assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.next.length, hidden.remaining], [5, false, 4, 0, 4]);
+  assert.equal((await get('/api/app/home')).live.next.length, 0);
+  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id });
+
+  const post = (action, body) => h.api('POST', `/api/admin/tournaments/${id}/${action}`, { token: admin, body });
+  const draw = (await h.api('GET', `/api/admin/tournaments/${id}?round=current`, { token: admin })).body;
+  assert.deepEqual([draw.rounds.length, draw.rounds[0].round, draw.rounds[0].matches.length, draw.canUndo, draw.lastResult.round], [1, 5, 2, true, 4]);
+  assert.equal((await post('confirm-round', { round: 5 })).status, 400);
+  assert.equal((await post('confirm-round', { round: 5, drawKey: 'хуучин' })).status, 409);
+  assert.equal((await post('confirm-round', { round: 5, drawKey: draw.drawKey })).body.roundConfirmed, true);
+  assert.equal((await get('/api/app/bukh/home', token)).state, 'match_day');
+  assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 200);
+
+  // "Оноолтыг засах": дахин нуугдана
+  assert.equal((await post('unconfirm-round')).body.roundConfirmed, false);
+  assert.equal((await get('/api/app/bukh/home', token)).state, 'won');
+  assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 409);
+  await post('confirm-round', { round: 5, drawKey: draw.drawKey });
   home = await get('/api/app/bukh/home', token);
   assert.deepEqual([home.state, home.round], ['match_day', 5]);
   // Өрсөлдөгчид нь ялагдвал out

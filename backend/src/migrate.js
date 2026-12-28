@@ -27,6 +27,10 @@ async function migrate({ force = false } = {}) {
     await sequelize.query(`CREATE UNIQUE INDEX IF NOT EXISTS ${table}_pending_uq
       ON ${table} (${columns.join(', ')}) WHERE status = 'pending'`);
   }
+  // confirmed_round багана нэмэгдэхээс өмнөх тэмцээн: барилдаан нь эхэлсэн даваа батлагдсанд тооцогдоно
+  await sequelize.query(`UPDATE tournaments t SET confirmed_round = t.current_round - CASE WHEN EXISTS (
+      SELECT 1 FROM matches m WHERE m.tournament_id = t.id AND m.round = t.current_round AND NOT m.bye AND m.status <> 'pending'
+    ) THEN 0 ELSE 1 END WHERE t.confirmed_round = 0 AND t.current_round > 0`);
   for (const [name, [table, rule]] of Object.entries(CHECKS)) {
     await sequelize.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${name}`);
     await sequelize.query(`ALTER TABLE ${table} ADD CONSTRAINT ${name} CHECK (${rule})`);

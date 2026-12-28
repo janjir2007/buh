@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { Op } = require('sequelize');
+const { Op, col } = require('sequelize');
 const { Entry, Match, ProfileChange, Title, TitleRequest, Tournament } = require('../../models');
 const bracket = require('../../services/bracket');
 const { notFound } = require('../../services/errors');
@@ -26,8 +26,9 @@ async function upcomingFor(wrestlerId) {
 
 async function matchDay(id) {
   // Явагдаж буй тэмцээн дэх миний хамгийн сүүлийн барилдаан
+  // Батлаагүй давааны оноолтыг харуулахгүй: тэр хүртэл "Та яллаа" хэвээр
   const last = await Match.findOne({
-    where: { [Op.or]: [{ redId: id }, { blueId: id }] },
+    where: { [Op.or]: [{ redId: id }, { blueId: id }], round: { [Op.lte]: col('tournament.confirmed_round') } },
     include: [...sides, { association: 'tournament', where: { status: 'live' } }],
     order: [[{ model: Tournament, as: 'tournament' }, 'startedAt', 'DESC'], ['round', 'DESC']],
   });

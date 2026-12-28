@@ -42,7 +42,7 @@ function pastDate(monthDay, day) {
 async function arrange(tournament, pairs, transaction) {
   await tournament.reload({ transaction });
   const read = () => db.Match.findAll({
-    where: { tournamentId: tournament.id, round: tournament.currentRound }, order: [['position', 'ASC']], transaction,
+    where: { tournamentId: tournament.id, round: tournament.currentRound || 1 }, order: [['position', 'ASC']], transaction,
   });
   let rows = await read();
   for (let i = 0; i < pairs.length; i++) {
@@ -54,9 +54,11 @@ async function arrange(tournament, pairs, transaction) {
 }
 
 async function playLive(tournament, byNo, transaction) {
-  await bracket.start(tournament.id, { seed: 1, transaction });
+  await bracket.draw(tournament.id, { seed: 1, transaction });
   for (const { matches } of demo.liveTournament.rounds) {
     const rows = await arrange(tournament, matches.map((m) => ({ redId: byNo[m.red].id, blueId: byNo[m.blue].id })), transaction);
+    // Хосуудыг тааруулсны дараа батална: 1-р давааг start, дараагийнхыг confirmRound
+    await (tournament.status === 'live' ? bracket.confirmRound : bracket.start)(tournament.id, { transaction });
     for (const [i, m] of matches.entries()) {
       if (m.status === 'pending') continue;
       const started = await bracket.startMatch(rows[i].id, { transaction });
