@@ -17,6 +17,7 @@ import '../fan/wrestler_screen.dart';
 import 'entry.dart';
 import 'live_screen.dart';
 import 'parts.dart';
+import 'record_screen.dart';
 
 /// [ready], [entry]: асуух мөчийн [ServerSwitch.version]
 typedef _Data = ({BukhHome home, DateTime at, int ready, int entry});
@@ -236,6 +237,10 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
               ),
             ),
         ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+        child: Align(alignment: Alignment.centerLeft, child: TextLink('Бүх амжилтаа харах', () => unawaited(RecordScreen.open(context)))),
+      ),
       const BukhEnd(),
     ];
   }

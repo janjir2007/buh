@@ -384,3 +384,31 @@ class BukhProfile {
 
   static Map<String, ProfileChange> _changes(Object? v) => {for (final c in asList(v, ProfileChange.new)) c.field: c};
 }
+
+/// Миний амжилт: GET /bukh/record
+class BukhRecord {
+  final int currentYear, rankYear, total, seasonYear, wins, losses;
+  final int? rank;
+
+  /// [rankYear]-ийн оноо, эрт нь эхэндээ
+  final List<PointItem> points;
+  final List<({int year, String title})> titles;
+
+  /// Шийдэгдээгүй, саяхан татгалзсан цолны хүсэлт
+  final List<({int year, String title, bool pending, String reason})> requests;
+
+  BukhRecord(Json j)
+    : currentYear = _i(j['currentYear']),
+      rankYear = _i(asJson(j['rank'])['year']),
+      rank = asJson(j['rank'])['rank'] as int?,
+      total = _i(asJson(j['rank'])['total']),
+      seasonYear = _i(asJson(j['season'])['year']),
+      wins = _i(asJson(j['season'])['wins']),
+      losses = _i(asJson(j['season'])['losses']),
+      points = asList(j['points'], pointItem),
+      titles = asList(j['titles'], (t) => (year: _i(t['year']), title: _s(asJson(t['title'])['name']))),
+      requests = asList(
+        j['requests'],
+        (r) => (year: _i(r['year']), title: _s(asJson(r['title'])['name']), pending: r['status'] == 'pending', reason: _s(r['reason'])),
+      );
+}

@@ -50,7 +50,10 @@ class _Ranking {
 /// Чансаа (Ranking): эхний гурав тавцан дээр, бусад нь жагсаалтаар
 class RankingScreen extends StatefulWidget {
   final bool active;
-  const RankingScreen({super.key, required this.active});
+
+  /// Бөхийн амжилтаас нээсэн бол буцах товчтой
+  final VoidCallback? onBack;
+  const RankingScreen({super.key, required this.active, this.onBack});
 
   @override
   State<RankingScreen> createState() => _RankingScreenState();
@@ -157,6 +160,7 @@ class _RankingScreenState extends State<RankingScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               children: [
+                if (widget.onBack != null) IconTap(Ic.back, 'Буцах', widget.onBack!, color: Colors.white),
                 Expanded(
                   child: Semantics(
                     header: true,

@@ -14,6 +14,7 @@ import '../../widgets/input_field.dart';
 import '../../widgets/select_field.dart';
 import '../../widgets/ui.dart';
 import 'page.dart';
+import 'record_screen.dart';
 
 /// Миний мэдээлэл (WrProfile): өөрчлөлт бүрийг холбоо шалгаад нийтэлнэ
 class ProfileScreen extends StatefulWidget {
@@ -137,6 +138,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ],
+    ),
+    const SizedBox(height: 18),
+    Tap(
+      onTap: () => unawaited(RecordScreen.open(context)),
+      color: C.paleBlue,
+      radius: 16,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text('Миний амжилт, цол', style: ts(17, weight: w700)),
+            ),
+            const AppIcon(Ic.chevron, size: 22),
+          ],
+        ),
+      ),
     ),
     const SizedBox(height: 6),
     for (final row in _rows) _line(p, row),

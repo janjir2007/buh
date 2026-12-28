@@ -545,6 +545,18 @@ const PARTS = {
     await wait(500);
     await shot("119-profile-place");
     await tap("Хаах");
+
+    // ---- Миний амжилт, цол ----
+    await tap("Миний амжилт, цол");
+    await see("Миний цол");
+    await wait(600);
+    await shot("120-record", { rest: true });
+    await compare("120-record", 4, 2);
+    await tap(/^Чансаа/);
+    await see("Улсын");
+    await wait(900);
+    await shot("121-record-ranking");
+    await tap("Буцах");
   }, { staff: true }],
 };
 

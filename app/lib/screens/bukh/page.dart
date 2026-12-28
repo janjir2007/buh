@@ -60,7 +60,7 @@ class BukhPage<T> extends StatelessWidget {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: [StaleLine(page.error), ...builder(data), ?always, const DemoNote(top: 14)],
+                  children: [StaleLine(page.error), ...builder(data), ?always, const Align(alignment: Alignment.centerLeft, child: DemoNote(top: 14))],
                 ),
               );
             }
