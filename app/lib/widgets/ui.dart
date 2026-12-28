@@ -1,0 +1,364 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import '../config.dart';
+import '../models.dart';
+import '../state.dart';
+import '../theme.dart';
+import 'icons.dart';
+
+/// Бөхийг эхлээд зургаар нь таниулна. Зураггүй, ачаалагдаагүй бол саарал дүрс.
+class Avatar extends StatelessWidget {
+  final WrestlerCard? wrestler;
+  final double size;
+  final Color? ring;
+  final bool faded;
+  const Avatar(this.wrestler, {super.key, required this.size, this.ring, this.faded = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = AppScope.read(context).api.photoUrl(wrestler?.photo);
+    const empty = ColoredBox(
+      color: Color(0xFFD9DDEC),
+      child: CustomPaint(size: Size.infinite, painter: _Figure()),
+    );
+    Widget image = url == null
+        ? empty
+        : Image.network(
+            url,
+            fit: BoxFit.cover,
+            width: size,
+            height: size,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => empty,
+            frameBuilder: (_, child, frame, sync) => frame == null && !sync ? empty : child,
+          );
+    if (faded) {
+      // CSS: grayscale(1) opacity(.55)
+      image = Opacity(
+        opacity: 0.55,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            0.2126, 0.7152, 0.0722, 0, 0, //
+            0.2126, 0.7152, 0.0722, 0, 0, //
+            0.2126, 0.7152, 0.0722, 0, 0, //
+            0, 0, 0, 1, 0,
+          ]),
+          child: image,
+        ),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(ring == null ? 0 : 3),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
+      child: ClipOval(child: image),
+    );
+  }
+}
+
+class _Figure extends CustomPainter {
+  const _Figure();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 100, size.height / 100);
+    final p = Paint()..color = const Color(0xFF8A91AE);
+    canvas.drawCircle(const Offset(50, 40), 18, p);
+    canvas.drawPath(
+      Path()
+        ..moveTo(12, 100)
+        ..cubicTo(14, 74, 30, 64, 50, 64)
+        ..cubicTo(70, 64, 86, 74, 88, 100)
+        ..close(),
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Figure oldDelegate) => false;
+}
+
+/// Дарах талбай: дугуй булантай, хүрэхэд бүдэг долгионтой
+class Tap extends StatelessWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+  final Color color;
+  final double radius;
+  final String? label;
+  const Tap({super.key, required this.onTap, required this.child, this.color = Colors.transparent, this.radius = 0, this.label});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    label: label,
+    child: Material(
+      color: color,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
+      child: InkWell(onTap: onTap, child: child),
+    ),
+  );
+}
+
+/// Том товч. Улаан нь дэлгэцийн ганц гол үйлдэл.
+class BigButton extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final Color color, textColor;
+  final double height;
+  final bool busy;
+  final bool? toggled;
+  const BigButton(
+    this.text, {
+    super.key,
+    required this.onTap,
+    this.color = C.red,
+    this.textColor = Colors.white,
+    this.height = 52,
+    this.busy = false,
+    this.toggled,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: toggled,
+      child: Tap(
+        onTap: busy ? null : onTap,
+        color: color,
+        radius: 14,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height, minWidth: double.infinity),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Center(
+              heightFactor: 1,
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: ts(18, weight: w700, color: textColor, height: 1.3),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Бөхийн нэр, аймаг: нэг мөрөнд. Багтахгүй бол мөр дундуур таслахгүй, жижигрүүлнэ.
+class OneLine extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const OneLine(this.text, {super.key, required this.style});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false, style: style),
+  );
+}
+
+class SectionHead extends StatelessWidget {
+  final String title;
+  final String? link;
+  final VoidCallback? onLink;
+  const SectionHead(this.title, {super.key, this.link, this.onLink});
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 44),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(header: true, child: Text(title, style: h2Style)),
+        ),
+        if (link != null)
+          Tap(
+            onTap: onLink,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(left: 12),
+              child: Text(
+                link!,
+                style: ts(16, weight: w600, color: C.blue),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Дэлгэц хоосон үед: ачаалж байна
+class LoadingView extends StatelessWidget {
+  const LoadingView({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 4, backgroundColor: C.line)),
+          const SizedBox(height: 14),
+          Text('Ачаалж байна…', style: ts(17, color: C.mute)),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Дэлгэц хоосон бөгөөд ачаалж чадаагүй үед
+class ErrorView extends StatelessWidget {
+  final ApiException error;
+  final Future<void> Function() onRetry;
+  const ErrorView({super.key, required this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+        decoration: BoxDecoration(color: C.paleBlue, borderRadius: BorderRadius.circular(22)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppIcon(Ic.offline, size: 44, color: C.blue),
+            const SizedBox(height: 12),
+            Text(
+              error.offline ? 'Интернэт алга' : 'Ачаалж чадсангүй',
+              textAlign: TextAlign.center,
+              style: ts(23, weight: w800, height: 1.2, em: -0.02),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              error.offline ? 'Холболтоо шалгаад дахин оролдоно уу.' : error.message,
+              textAlign: TextAlign.center,
+              style: ts(16, color: C.mute),
+            ),
+            const SizedBox(height: 18),
+            RetryButton(onRetry),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class RetryButton extends StatefulWidget {
+  final Future<void> Function() onRetry;
+  const RetryButton(this.onRetry, {super.key});
+
+  @override
+  State<RetryButton> createState() => _RetryButtonState();
+}
+
+class _RetryButtonState extends State<RetryButton> {
+  bool _busy = false;
+
+  Future<void> _go() async {
+    setState(() => _busy = true);
+    await widget.onRetry();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => BigButton(_busy ? 'Ачаалж байна…' : 'Дахин оролдох', onTap: _go, busy: _busy);
+}
+
+/// Хуучин мэдээлэл дэлгэцэнд байхад шинэчилж чадаагүйг хэлэх жижиг мөр
+class StaleLine extends StatelessWidget {
+  final ApiException? error;
+  const StaleLine(this.error, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSize(
+      duration: still ? Duration.zero : const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: error == null
+          ? const SizedBox(width: double.infinity)
+          : Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const AppIcon(Ic.offline, size: 18, color: C.error),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        error!.offline ? 'Интернэт алга' : 'Шинэчилж чадсангүй',
+                        style: ts(15, weight: w600, color: C.error, height: 1.3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class DemoNote extends StatelessWidget {
+  final double top;
+  const DemoNote({super.key, this.top = 10});
+
+  @override
+  Widget build(BuildContext context) => showDemoNote
+      ? Padding(
+          padding: EdgeInsets.only(top: top),
+          child: Text('Жишиг мэдээлэл, зургийг AI-аар үүсгэв', style: ts(14, color: C.mute)),
+        )
+      : const SizedBox.shrink();
+}
+
+/// Доороос гарах цонх (дизайны "Бөхийн 3 энгийн дүрэм")
+Future<void> showSheet(BuildContext context, {required String title, required Widget child, required String button, VoidCallback? onButton}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      barrierColor: C.ink.withValues(alpha: 0.6),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(duration: Duration(milliseconds: 250), reverseDuration: Duration(milliseconds: 200)),
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(title, style: ts(26, weight: w800, height: 1.15, em: -0.02)),
+              ),
+              const SizedBox(height: 18),
+              child,
+              const SizedBox(height: 24),
+              BigButton(
+                button,
+                color: C.blue,
+                height: 56,
+                onTap: () {
+                  Navigator.pop(context);
+                  onButton?.call();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
