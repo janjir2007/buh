@@ -155,7 +155,7 @@ class HomeData {
 class Followed {
   final WrestlerCard wrestler;
 
-  /// live | next | advanced | out, тэмцээнд ороогүй бол null
+  /// live | next | advanced | out | champion, тэмцээнд ороогүй бол null
   final String? state;
   final int round, wins;
 

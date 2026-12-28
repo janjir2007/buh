@@ -33,22 +33,32 @@ async function bouts(id, { limit = 10, tournamentId } = {}) {
   return rows.map(bout(id));
 }
 
+// Ганц барилдаантай даваа = финал: Set("тэмцээн:даваа")
+async function finalRounds(tournamentIds) {
+  if (!tournamentIds.length) return new Set();
+  const sizes = await Match.count({ where: { tournamentId: [...new Set(tournamentIds)] }, group: ['tournamentId', 'round'] });
+  return new Set(sizes.filter((s) => Number(s.count) === 1).map((s) => `${s.tournamentId}:${s.round}`));
+}
+
 // Явагдаж буй тэмцээн дэх байдал: Map(id → { state, round, tournamentId, wins, onlyToday }).
 // wins: энэ тэмцээнд хэдэн бөх хаясан (чөлөөтэй давсан орохгүй). onlyToday: бүгд өнөөдрийнх.
-// live = барилдаж байна, next = дараагийн барилдаан нь тодорсон, advanced = давсан, өрсөлдөгч тодроогүй, out = хасагдсан
+// live = барилдаж байна, next = дараагийн барилдаан нь тодорсон, advanced = давсан, өрсөлдөгч тодроогүй, out = хасагдсан,
+// champion = финалд ялсан, ажилтан тэмцээнийг хараахан дуусгаагүй (round нь финалын даваа)
 async function standings(ids) {
   const rows = await Match.findAll({
     where: { [Op.or]: [{ redId: ids }, { blueId: ids }] },
     include: [{ association: 'tournament', where: { status: 'live' }, attributes: ['confirmedRound'] }],
     order: [['tournamentId', 'ASC'], ['round', 'ASC']],
   });
+  const finals = await finalRounds(rows.map((m) => m.tournamentId));
   const out = new Map();
   for (const m of rows) {
     if (m.round > m.tournament.confirmedRound) continue; // батлаагүй оноолт нууц
     for (const id of [m.redId, m.blueId]) {
       if (!ids.includes(id)) continue;
       const won = m.winnerId === id;
-      const state = m.status === 'live' ? 'live' : m.status === 'pending' ? 'next' : won ? 'advanced' : 'out';
+      const after = finals.has(`${m.tournamentId}:${m.round}`) ? 'champion' : 'advanced';
+      const state = m.status === 'live' ? 'live' : m.status === 'pending' ? 'next' : won ? after : 'out';
       const before = out.get(id);
       const { wins, onlyToday } = before?.tournamentId === m.tournamentId ? before : { wins: 0, onlyToday: true };
       const counts = won && !m.bye;
@@ -80,9 +90,7 @@ async function winsToday(ids) {
     order: [['finishedAt', 'ASC'], ['id', 'ASC']],
   })).filter((m) => m.tournament.status === 'live' || isToday(m.tournament.finishedAt));
   if (!rows.length) return out;
-  // Ганц барилдаантай даваа = финал
-  const sizes = await Match.count({ where: { tournamentId: [...new Set(rows.map((m) => m.tournamentId))] }, group: ['tournamentId', 'round'] });
-  const single = new Set(sizes.filter((s) => Number(s.count) === 1).map((s) => `${s.tournamentId}:${s.round}`));
+  const finals = await finalRounds(rows.map((m) => m.tournamentId));
   for (const m of rows) {
     const upTo = rows.filter((x) => x.winnerId === m.winnerId).slice(0, out.get(m.winnerId).length + 1);
     const cup = upTo.filter((x) => x.tournamentId === m.tournamentId);
@@ -90,7 +98,7 @@ async function winsToday(ids) {
     out.get(m.winnerId).push({
       matchId: m.id,
       round: m.round,
-      final: single.has(`${m.tournamentId}:${m.round}`),
+      final: finals.has(`${m.tournamentId}:${m.round}`),
       finishedAt: m.finishedAt,
       count: (onlyToday ? upTo.filter((x) => isToday(x.finishedAt)) : cup).length,
       onlyToday,

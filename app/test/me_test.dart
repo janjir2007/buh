@@ -25,6 +25,7 @@ FakeApi meApi({Json extra = const {}, List<Json>? follows}) => accountApi()
           follow(tengis, {'state': 'advanced', 'round': 5, 'wins': 4}),
           follow(burged, {'state': 'out', 'round': 4, 'wins': 3}),
           follow(chuluun),
+          follow(khasbaatar, {'state': 'champion', 'round': 7, 'wins': 7}),
         ],
   );
 
@@ -45,10 +46,12 @@ void main() {
     expect(find.text('Тэмүүлэн'), findsOneWidget);
     expect(find.text('Т'), findsOneWidget);
     expect(tester.getSemantics(find.bySemanticsLabel('Буцах')), isSemantics(isButton: true), reason: 'толгойн бичигтэй нийлэхгүй');
-    expect(find.text('4 бөх дагаж байна'), findsOneWidget);
+    expect(find.text('5 бөх дагаж байна'), findsOneWidget);
     expect(find.text('Одоо барилдаж байна'), findsOneWidget);
     expect(find.text('5-р даваанд гарсан'), findsOneWidget);
     expect(find.text('Хасагдсан'), findsOneWidget);
+    expect(find.text('Түрүүлсэн', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('7-р даваа', skipOffstage: false), findsNothing);
     await tester.scrollUntilVisible(find.text('Гарах'), 200, scrollable: find.byType(Scrollable).last);
     expect(tester.getSemantics(toggle('Миний бөх барилдах үед')), isSemantics(isToggled: true));
     expect(tester.getSemantics(toggle('Шинэ тэмцээн зарлахад')), isSemantics(isToggled: false));

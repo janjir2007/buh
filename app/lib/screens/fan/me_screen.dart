@@ -279,6 +279,7 @@ class _FollowRow extends StatelessWidget {
       'live' => ('Одоо барилдаж байна', C.error),
       'next' => ('${f.round}-р даваанд барилдана', C.blue),
       'advanced' => ('${f.round}-р даваанд гарсан', C.blue),
+      'champion' => ('Түрүүлсэн', C.blue),
       'out' => ('Хасагдсан', C.mute),
       _ => (f.wrestler.title, C.mute),
     };
