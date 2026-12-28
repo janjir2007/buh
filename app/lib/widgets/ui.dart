@@ -396,6 +396,23 @@ class StaleLine extends StatelessWidget {
   }
 }
 
+/// Төлвийн жижиг шошго: "Зөвшөөрсөн", "Хянагдаж байна"
+class Pill extends StatelessWidget {
+  final String text;
+  final Color color, textColor;
+  const Pill(this.text, {super.key, this.color = C.paleGold, this.textColor = C.ink});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9)),
+    child: Text(
+      text,
+      style: ts(15, weight: w700, height: 1.3, color: textColor),
+    ),
+  );
+}
+
 /// Хоосон үед, эсвэл хараахан болоогүйг хэлэх хайрцаг
 class NoteBox extends StatelessWidget {
   final String title;
@@ -511,6 +528,30 @@ Future<T?> openSheet<T>(BuildContext context, {required EdgeInsets padding, requ
     ),
   ),
 );
+
+/// Буцаахад хэцүү үйлдлийн өмнө асууна. Гадна нь дарвал "үгүй".
+Future<bool> confirmSheet(BuildContext context, {required String title, required String text, required String yes, required String no}) async =>
+    await openSheet<bool>(
+      context,
+      padding: const EdgeInsets.fromLTRB(24, 26, 24, 20),
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(title, style: ts(24, weight: w800, height: 1.2, em: -0.02)),
+          ),
+          const SizedBox(height: 10),
+          Text(text, style: ts(17)),
+          const SizedBox(height: 22),
+          BigButton(yes, height: 56, onTap: () => Navigator.pop(context, true)),
+          const SizedBox(height: 10),
+          BigButton(no, height: 56, color: C.paleBlue, textColor: C.ink, onTap: () => Navigator.pop(context, false)),
+        ],
+      ),
+    ) ??
+    false;
 
 /// Гарчиг, ганц товчтой цонх (дизайны "Бөхийн 3 энгийн дүрэм")
 Future<void> showSheet(BuildContext context, {required String title, required Widget child, required String button, VoidCallback? onButton}) =>

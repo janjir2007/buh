@@ -14,7 +14,9 @@ import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/ui.dart';
 import '../fan/wrestler_screen.dart';
+import 'entry.dart';
 import 'live_screen.dart';
+import 'parts.dart';
 
 /// [ready], [entry]: асуух мөчийн [ServerSwitch.version]
 typedef _Data = ({BukhHome home, DateTime at, int ready, int entry});
@@ -36,7 +38,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
     reload: _page.reload,
     rejected: (e) => _state.showMessage(e.status == 409 ? 'Таны барилдаан өөрчлөгдсөн байна.' : e.message),
   );
-  late final _entry = ServerSwitch(changed: _redraw, reload: _page.reload, rejected: (e) => _state.showMessage(e.message));
+  late final _entry = EntryControl(_state, changed: _redraw, reload: _page.reload);
 
   // Хариу удах, апп ардаас ирэх үед мэдээлэл хуучирсныг цаг нь болоход хэлнэ
   late final Timer _tick;
@@ -62,15 +64,9 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
   }
 
   Future<_Data> _load() async {
-    final ready = _ready.version, entry = _entry.version;
-    try {
-      final home = BukhHome(asJson(await _state.api.get('/bukh/home')));
-      return (home: home, at: clock.now(), ready: ready, entry: entry);
-    } on ApiException catch (e) {
-      // Эрх нь хаагдсан байж магадгүй: дүгнэлтийг зөвхөн /me гаргана
-      if (e.status == 403) unawaited(_state.fetchMe().then<void>((_) {}, onError: (_) {}));
-      rethrow;
-    }
+    final ready = _ready.version, entry = _entry.sent.version;
+    final home = BukhHome(asJson(await _state.bukhGet('home')));
+    return (home: home, at: clock.now(), ready: ready, entry: entry);
   }
 
   @override
@@ -162,7 +158,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
       _Band(w.name, size: 34, height: 1.12, sub: [w.title, w.aimag].where((t) => t.isNotEmpty).join(', ')),
       if (h.next != null) _nextTournament(h.next!, d.entry),
       if (h.seasonYear > 0)
-        _Section(year(h.seasonYear, 'Энэ жил', 'он'), [
+        Section(year(h.seasonYear, 'Энэ жил', 'он'), [
           Wrap(
             spacing: 28,
             children: [
@@ -181,7 +177,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
           ),
         ]),
       if (h.nextTitle case final t?)
-        _Section('Дараагийн цол: ${t.name}', gap: 4, [
+        Section('Дараагийн цол: ${t.name}', gap: 4, [
           if (t.requirement.isNotEmpty) Text('${t.requirement}.', style: ts(17)),
           if (t.rounds > 0) ...[
             const SizedBox(height: 12),
@@ -209,7 +205,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
           ],
         ]),
       if (h.recent.isNotEmpty)
-        _Section('Сүүлийн барилдаанууд', gap: 0, [
+        Section('Сүүлийн барилдаанууд', gap: 0, [
           for (final b in h.recent)
             Tap(
               onTap: () => unawaited(WrestlerScreen.open(context, b.opponent)),
@@ -240,15 +236,12 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
               ),
             ),
         ]),
-      const _End(),
+      const BukhEnd(),
     ];
   }
 
   Widget _nextTournament(NextTournament t, int asOf) {
-    final pending = _entry.isOn(t.id, server: t.entry == 'pending', asOf: asOf);
-    final approved = t.entry == 'approved';
-    final path = '/bukh/tournaments/${t.id}/entry';
-    return _Section('Дараагийн тэмцээн', gap: 10, top: 20, [
+    return Section('Дараагийн тэмцээн', gap: 10, top: 20, [
       Row(
         children: [
           Column(
@@ -276,32 +269,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
         ],
       ),
       const SizedBox(height: 16),
-      if (approved)
-        const _DoneBox('Бүртгэл зөвшөөрөгдсөн', 'Тэмцээний өдөр танхимд ирээрэй')
-      else if (!pending && (t.entry == 'rejected' || t.entry == 'withdrawn')) ...[
-        NoteBox(
-          t.entry == 'rejected' ? 'Хүсэлтээс татгалзсан' : 'Холбоо таныг тэмцээнээс хассан',
-          text: t.entryReason.isEmpty ? null : t.entryReason,
-        ),
-        const SizedBox(height: 12),
-      ],
-      if (!approved)
-        if (pending || t.registration == 'open')
-          _SwitchButton(
-            _entry,
-            id: t.id,
-            on: pending,
-            asOf: asOf,
-            text: 'Бүртгүүлэх',
-            title: 'Бүртгүүлэх хүсэлт явлаа',
-            sub: 'Холбоо зөвшөөрөхийг хүлээнэ үү',
-            send: (on) => on ? _state.api.post(path) : _state.api.delete(path),
-          )
-        else
-          Text(
-            t.registration == 'opens_later' ? 'Бүртгэл ${shortDate(t.registrationOpensAt)}-нд нээгдэнэ' : 'Бүртгэл хаагдсан',
-            style: ts(17, weight: w600),
-          ),
+      EntryStatus(t, _entry, asOf: asOf),
     ]);
   }
 
@@ -380,7 +348,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
       if (!h.fighting && id != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-          child: _SwitchButton(
+          child: SwitchButton(
             _ready,
             id: id,
             on: _ready.isOn(id, server: h.ready, asOf: d.ready),
@@ -393,7 +361,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
           ),
         ),
       if (!stale && h.now.isNotEmpty)
-        _Section('Одоо барилдаж байна', gap: 10, top: 24, [
+        Section('Одоо барилдаж байна', gap: 10, top: 24, [
           for (final (i, m) in h.now.indexed)
             Padding(
               padding: EdgeInsets.only(top: i > 0 ? 10 : 0),
@@ -437,8 +405,8 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
             ),
           ),
         ),
-      if (h.beatenToday.isNotEmpty) _Section('${sinceText(h.onlyToday)} ${h.beatenToday.length} бөхийг ялсан', gap: 12, top: 24, [_Beaten(h)]),
-      const _End(),
+      if (h.beatenToday.isNotEmpty) Section('${sinceText(h.onlyToday)} ${h.beatenToday.length} бөхийг ялсан', gap: 12, top: 24, [_Beaten(h)]),
+      const BukhEnd(),
     ];
   }
 
@@ -498,15 +466,15 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
       else
         _Band('$next-р даваанд гарлаа', sub: h.beaten == null ? 'Энэ даваанд чөлөөтэй давлаа' : '${accusative(h.beaten!.name)} давлаа'),
       if (h.champion)
-        _Section('${sinceText(h.onlyToday)} ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
+        Section('${sinceText(h.onlyToday)} ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
       else
-        _Section('Одоо юу болох вэ?', gap: 0, top: 22, [
+        Section('Одоо юу болох вэ?', gap: 0, top: 22, [
           // Мэдэгдэл ажилласны дараа (Prompt 5): "Тодрох үед танд мэдэгдэл очно"
           step(Ic.bell, 'Өрсөлдөгч удахгүй тодорно', 'Тодрохоор энд харагдана'),
           step(Ic.clock, 'Танхимаас бүү холдоорой', 'Та $next-р даваанд барилдана'),
           _progress,
         ]),
-      const _End(),
+      const BukhEnd(),
     ];
   }
 
@@ -517,10 +485,10 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
       _hero(h, n > 0 ? '${sinceText(h.onlyToday)} $n давлаа' : 'Барилдсанд баярлалаа'),
       _Band(h.tournament),
       if (n > 0)
-        _Section('${sinceText(h.onlyToday)} ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
+        Section('${sinceText(h.onlyToday)} ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
       else
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _progress),
-      const _End(),
+      const BukhEnd(),
     ];
   }
 }
@@ -578,166 +546,6 @@ class _StaleBanner extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    ),
-  );
-}
-
-/// Товч ба түүний баталгаажсан төлөв. Сервер хариулах хүртэл "Илгээж байна…".
-class _SwitchButton extends StatelessWidget {
-  final ServerSwitch control;
-  final int id, asOf;
-  final bool on;
-  final String text, title, sub;
-  final String? hint;
-  final Future<Object?> Function(bool on) send;
-  const _SwitchButton(
-    this.control, {
-    required this.id,
-    required this.on,
-    required this.asOf,
-    required this.text,
-    required this.title,
-    required this.sub,
-    required this.send,
-    this.hint,
-  });
-
-  void _go(bool on) => unawaited(control.send(id, on: on, request: () => send(on)));
-
-  @override
-  Widget build(BuildContext context) {
-    final sending = control.sending(id);
-    final error = sending ? null : control.error(id, on: on, asOf: asOf);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (on)
-          _DoneBox(title, sub, busy: sending, onCancel: () => _go(false))
-        else
-          BigButton(sending ? 'Илгээж байна…' : text, height: 56, busy: sending, onTap: () => _go(true)),
-        if (error != null)
-          Padding(padding: const EdgeInsets.only(top: 8), child: _ErrorText(error))
-        else if (hint != null && !on)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(hint!, style: ts(16, color: C.mute)),
-          ),
-      ],
-    );
-  }
-}
-
-/// Гармагцаа дэлгэцэд бүтэн харагдана (намхан утсанд цэсний доор үлдэхгүй)
-class _ErrorText extends StatefulWidget {
-  final String text;
-  const _ErrorText(this.text);
-
-  @override
-  State<_ErrorText> createState() => _ErrorTextState();
-}
-
-class _ErrorTextState extends State<_ErrorText> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final still = MediaQuery.disableAnimationsOf(context);
-      unawaited(
-        Scrollable.ensureVisible(
-          context,
-          duration: still ? Duration.zero : const Duration(milliseconds: 200),
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        ),
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        widget.text,
-        style: ts(16, weight: w600, color: C.error),
-      ),
-    ),
-  );
-}
-
-class _DoneBox extends StatelessWidget {
-  final String title, sub;
-  final bool busy;
-  final VoidCallback? onCancel;
-  const _DoneBox(this.title, this.sub, {this.busy = false, this.onCancel});
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    // Нарийн утас, том үсэг: "Болих" бичвэрийн доор
-    builder: (context, box) => _box(below: onCancel != null && box.maxWidth < 340 * MediaQuery.textScalerOf(context).scale(1)),
-  );
-
-  Widget _box({required bool below}) => Semantics(
-    liveRegion: true,
-    container: true,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: below ? const EdgeInsets.fromLTRB(16, 8, 12, 0) : const EdgeInsets.fromLTRB(16, 6, 6, 6),
-      decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        children: [
-          const AppIcon(Ic.check, size: 28, color: Colors.white),
-          const SizedBox(width: 12),
-          Expanded(
-            child: below
-                ? Stack(
-                    children: [
-                      Padding(padding: const EdgeInsets.only(bottom: 34), child: _text),
-                      // Хүрэх талбай 48 хэвээр, дээд хэсэг нь бичвэртэй давхцана
-                      Positioned(left: 0, bottom: 0, child: _cancel(Alignment.bottomLeft, const EdgeInsets.only(right: 24, bottom: 10))),
-                    ],
-                  )
-                : _text,
-          ),
-          if (onCancel != null && !below) _cancel(Alignment.center, const EdgeInsets.symmetric(horizontal: 12)),
-        ],
-      ),
-    ),
-  );
-
-  Widget get _text => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        title,
-        style: ts(17, weight: w700, height: 1.3, color: Colors.white),
-      ),
-      Text(sub, style: ts(15, height: 1.3, color: Colors.white)),
-    ],
-  );
-
-  Widget _cancel(Alignment at, EdgeInsets padding) => Tap(
-    onTap: busy ? null : onCancel,
-    radius: 12,
-    child: Container(
-      constraints: BoxConstraints(minHeight: 48, maxWidth: at == Alignment.center ? 110 : double.infinity),
-      padding: padding,
-      child: Align(
-        alignment: at,
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Text(
-          busy ? 'Илгээж байна…' : 'Болих',
-          textAlign: TextAlign.center,
-          style: ts(
-            16,
-            weight: w700,
-            height: 1.25,
-            color: Colors.white,
-          ).copyWith(decoration: busy ? null : TextDecoration.underline, decorationColor: Colors.white),
-        ),
       ),
     ),
   );
@@ -823,26 +631,6 @@ class _Band extends StatelessWidget {
   );
 }
 
-class _Section extends StatelessWidget {
-  final String title;
-  final double gap, top;
-  final List<Widget> children;
-  const _Section(this.title, this.children, {this.gap = 8, this.top = 28});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, top, 20, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(header: true, child: Text(title, style: h2Style)),
-        SizedBox(height: gap),
-        ...children,
-      ],
-    ),
-  );
-}
-
 /// Энэ тэмцээнд ялсан бөхчүүд, 1-р даваанаас нь эхлээд
 class _Beaten extends StatelessWidget {
   final BukhHome h;
@@ -867,15 +655,5 @@ class _Beaten extends StatelessWidget {
           ),
       ],
     ),
-  );
-}
-
-class _End extends StatelessWidget {
-  const _End();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-    child: Align(alignment: Alignment.centerLeft, child: DemoNote()),
   );
 }

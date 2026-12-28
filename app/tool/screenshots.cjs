@@ -361,12 +361,7 @@ const PARTS = {
     await shot("82-winner-to-results");
   }],
   // Бөхийн нүүр: 4 төлөв, "Ирлээ" админд хүртэл, интернэтгүй, эрх хаагдах
-  bukh: [17, async ({ admin, home, db, open, tap, shot, each, wait, login, block, hang, unblock, offline, reply, quiet, compare }) => {
-    const see = (text, ms = 12_000) => each(({ page, width }) => page.waitForFunction((t) => {
-      const root = document.querySelector("flt-semantics-host");
-      return [root?.innerText, ...[...root?.querySelectorAll("[aria-label]") ?? []].map((e) => e.getAttribute("aria-label"))].join(" ").includes(t);
-    }, text, { timeout: ms })
-      .catch(async () => { throw new Error(`${width}: "${text}" гарсангүй: ${(await page.locator("flt-semantics-host").innerText()).slice(0, 400)}`); }));
+  bukh: [17, async ({ admin, home, db, open, tap, shot, each, wait, login, block, hang, unblock, offline, reply, quiet, compare, see }) => {
     const { live } = await home();
     const mine = live.next[0];
     const me = mine.red.name === "Ж.Хасбаатар" ? mine.red : mine.blue;
@@ -462,6 +457,66 @@ const PARTS = {
     await see("Таны бөхийн эрх хаагдсан байна", 35_000);
     await shot("104-bukh-removed");
   }],
+  // Апп → жинхэнэ админ хуудас → апп: хүсэлт бүр татгалзсан, зөвшөөрсөн. Үйлдлийг 390 дээр хийж, 360 нь мөн харна.
+  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, wait, login, see, button, compare }) => {
+    const me = pages[0].page, name = "Ж.Хасбаатар";
+    const press = async (text, exact) => { await button(me, text, exact).click(); await wait(500); };
+    // Табаас гараад буцахад шууд шинэчилнэ
+    const reload = async (tab) => { await tap("Нүүр"); await wait(300); await tap(tab); await wait(900); };
+    const decide = async (tab, approve, reason) => {
+      await staff.goto(`${STAFF}/requests?tab=${tab}`);
+      const row = staff.locator(".list li", { hasText: name }).first();
+      await row.waitFor();
+      if (approve) await row.getByRole("button", { name: "Зөвшөөрөх" }).click();
+      else {
+        await row.getByRole("button", { name: "Татгалзах" }).click();
+        const dialog = staff.getByRole("dialog");
+        await dialog.getByLabel(/Шалтгаан/).fill(reason);
+        await dialog.getByRole("button", { name: "Татгалзах" }).click();
+      }
+      await row.waitFor({ state: "detached" });
+    };
+    await login("88110000");
+
+    // ---- Тэмцээнд орох ----
+    const winter = (await admin("GET", "/tournaments")).items.find((t) => t.name === "Өвлийн баярын барилдаан");
+    const inIt = async () => (await admin("GET", `/tournaments/${winter.id}/entries?limit=100&status=approved`)).items.filter((e) => e.wrestler.name === name).map((e) => e.status);
+    await tap("Тэмцээн");
+    await see("Бүртгүүлэх");
+    await shot("110-signup", { rest: true });
+    await press("Бүртгүүлэх");
+    await see("Хүсэлт илгээлээ", 12_000, me);
+    await reload("Тэмцээн");
+    await shot("111-signup-sent");
+    await compare("111-signup-sent", 4, 1);
+    await decide("entries", false, "Эмчийн үзлэгт ороогүй байна");
+    await reload("Тэмцээн");
+    await see("Эмчийн үзлэгт ороогүй байна");
+    await shot("112-signup-rejected");
+    await press("Бүртгүүлэх");
+    await see("Хүсэлт илгээлээ", 12_000, me);
+    await decide("entries", true);
+    await reload("Тэмцээн");
+    await see("Зөвшөөрсөн");
+    await shot("113-signup-approved", { rest: true });
+    await tap("Болих");
+    await see("Тэмцээнээс болих уу?");
+    await shot("114-signup-confirm");
+    await tap("Үгүй, барилдана");
+    if (!(await inIt()).includes("approved")) throw new Error("Үгүй гэхэд хасагдсан");
+    await press("Болих");
+    await press("Тийм, болино");
+    await see("Бүртгүүлэх", 12_000, me);
+    if ((await inIt()).includes("approved")) throw new Error("Болих админд хүрсэнгүй");
+    await press("Бүртгүүлэх");
+    await see("Хүсэлт илгээлээ", 12_000, me);
+    await decide("entries", true);
+    await admin("POST", `/tournaments/${winter.id}/close`);
+    await admin("POST", `/tournaments/${winter.id}/draw`);
+    await reload("Тэмцээн");
+    await see("холбоонд хандана уу");
+    await shot("115-signup-drawn");
+  }, { staff: true }],
 };
 
 (async () => {

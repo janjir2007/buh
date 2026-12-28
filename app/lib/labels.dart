@@ -13,6 +13,12 @@ String dateWithDay(String ymd) {
   return d == null ? '' : '${shortDate(ymd)}, ${_weekdays[d.weekday - 1]}';
 }
 
+/// "2027-01-09" → ("9", "1-р сар", "Бямба")
+(String day, String month, String weekday) dateParts(String ymd) {
+  final d = _parse(ymd);
+  return d == null ? ('', '', '') : ('${d.day}', '${d.month}-р сар', _weekdays[d.weekday - 1]);
+}
+
 /// "2027-01-09" → "2027 оны 1-р сарын 9"
 String fullDate(String ymd) {
   final d = _parse(ymd);

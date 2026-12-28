@@ -334,12 +334,22 @@ class NextTournament extends Tournament {
   /// pending | approved | rejected | withdrawn, илгээгээгүй бол хоосон
   final String entry, entryReason;
 
+  /// Оноолт хүртэл бүртгэлээ өөрөө болино
+  final bool canCancel;
+
+  /// Зөвшөөрсөн бөх, нийт суудал
+  final int registered, size;
+  bool get full => size > 0 && registered >= size;
+
   NextTournament(super.j)
     : location = _s(j['location']),
       registration = _s(j['registration']),
       registrationOpensAt = _s(j['registrationOpensAt']),
       entry = _s(asJson(j['entry'])['status']),
-      entryReason = _s(asJson(j['entry'])['reason']);
+      entryReason = _s(asJson(j['entry'])['reason']),
+      canCancel = asJson(j['entry'])['canCancel'] == true,
+      registered = _i(j['registered']),
+      size = _i(j['size']);
 }
 
 class NextTitle {

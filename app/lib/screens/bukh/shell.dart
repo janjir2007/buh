@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import 'home_screen.dart';
+import 'signup_screen.dart';
 
 /// Баталгаажсан бөхийн хэсэг: Нүүр, Тэмцээн, Би
 class BukhShell extends StatelessWidget {
@@ -29,8 +30,10 @@ class BukhShell extends StatelessWidget {
                 enabled: tab == 0,
                 child: BukhHomeScreen(active: tab == 0),
               ),
-              // Тэмцээн, Би хоёрын бүтэн дэлгэц дараагийн алхамд
-              const _Page('Тэмцээн', [NoteBox('Удахгүй', text: 'Тэмцээний бүртгэл энд гарна. Одоогоор Нүүрнээс бүртгүүлнэ үү.', color: C.paleBlue)]),
+              TickerMode(
+                enabled: tab == 1,
+                child: SignupScreen(active: tab == 1),
+              ),
               _Page('Миний мэдээлэл', [
                 const NoteBox('Удахгүй', text: 'Таны мэдээлэл, амжилт, цол энд гарна.', color: C.paleBlue),
                 const SizedBox(height: 14),

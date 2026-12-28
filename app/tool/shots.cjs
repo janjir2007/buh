@@ -17,9 +17,11 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/ja
 const { chromium } = require(require.resolve("@playwright/test", { paths: [ADMIN] }));
 
 // Хэсэг бүр өөрийн slot-той: өөр сан, өөр порт, тиймээс зэрэг ажиллаж болно
-async function run(slot, scenario) {
+// staff: жинхэнэ админ вэбийг (Next build) энэ slot-ын backend-тэй хамт асаана, ctx.staff нь нэвтэрсэн ажилтны хуудас
+async function run(slot, scenario, { staff = false } = {}) {
   const API = `http://localhost:${4401 + slot}`;
   const WEB = `http://localhost:${3461 + slot}`;
+  const STAFF = `http://localhost:${3661 + slot}`;
   const DB = `buh_test_e2e_${slot}`;
   const password = crypto.randomBytes(18).toString("base64url");
   if (!fs.existsSync(path.join(ROOT, "index.html"))) throw new Error("build/web алга. Эхлээд flutter build web (screenshots.cjs-ийн эхэнд).");
@@ -37,10 +39,21 @@ async function run(slot, scenario) {
   await new Promise((resolve) => server.listen(3461 + slot, resolve));
   const demoPassword = crypto.randomBytes(18).toString("base64url");
   const backend = spawn(process.execPath, [path.join(ADMIN, "e2e", "start-backend.cjs")], {
-    env: { ...process.env, E2E_SLOT: String(slot), E2E_SHOTS: "1", E2E_OWNER_PASSWORD: password, E2E_STAFF_PASSWORD: password, E2E_DEMO_PASSWORD: demoPassword }, stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, E2E_SLOT: String(slot), E2E_SHOTS: "1", ...(staff && { E2E_EXTRA_ORIGIN: STAFF }), E2E_OWNER_PASSWORD: password, E2E_STAFF_PASSWORD: password, E2E_DEMO_PASSWORD: demoPassword }, stdio: ["ignore", "ignore", "inherit"],
   });
+  const next = [path.join(ADMIN, "node_modules", "next", "dist", "bin", "next")];
+  const nextOptions = { cwd: ADMIN, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, NEXT_DIST_DIR: `.next-e2e-${slot}`, NEXT_PUBLIC_API_URL: API, NEXT_PUBLIC_DEMO: "true" } };
+  let site;
   const browser = await chromium.launch();
   try {
+    if (staff) {
+      // Next өөрийн хавтсыг tsconfig, next-env рүү бичдэг: буцааж тавина
+      const kept = ["tsconfig.json", "next-env.d.ts"].map((f) => path.join(ADMIN, f)).filter((f) => fs.existsSync(f)).map((f) => [f, fs.readFileSync(f)]);
+      const code = await new Promise((resolve) => spawn(process.execPath, [...next, "build"], nextOptions).on("exit", resolve));
+      for (const [f, data] of kept) fs.writeFileSync(f, data);
+      if (code) throw new Error("Админ build амжилтгүй");
+      site = spawn(process.execPath, [...next, "start", "-p", String(3661 + slot)], nextOptions);
+    }
     for (let i = 0; !(await fetch(`${API}/api/health`).then((r) => r.ok, () => false)); i++) {
       if (i > 120) throw new Error("Backend асахгүй байна");
       await new Promise((r) => setTimeout(r, 250));
@@ -70,7 +83,24 @@ async function run(slot, scenario) {
     const each = (fn) => Promise.all(pages.map(fn));
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const button = (page, name, exact = true) => page.getByRole("button", { name, exact }).first();
+    let staffPage;
+    if (staff) {
+      staffPage = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "mn-MN", timezoneId: "America/New_York" })).newPage();
+      staffPage.setDefaultTimeout(15_000);
+      await staffPage.addInitScript((t) => localStorage.setItem("buh-admin-token", t), token);
+      for (let i = 0; !(await fetch(`${STAFF}/login`).then((r) => r.ok, () => false)); i++) {
+        if (i > 120) throw new Error("Админ вэб асахгүй байна");
+        await wait(250);
+      }
+    }
     const ctx = {
+      pages, staff: staffPage, STAFF,
+      // Дэлгэцэнд энэ бичвэр гартал хүлээнэ. page: зөвхөн нэг хэмжээ дээр
+      see: (text, ms = 12_000, only = null) => each(({ page, width }) => (only && only !== page ? null : page.waitForFunction((t) => {
+        const root = document.querySelector("flt-semantics-host");
+        return [root?.innerText, ...[...root?.querySelectorAll("[aria-label]") ?? []].map((e) => e.getAttribute("aria-label"))].join(" ").includes(t);
+      }, text, { timeout: ms })
+        .catch(async () => { throw new Error(`${width}: "${text}" гарсангүй: ${(await page.locator("flt-semantics-host").innerText()).slice(0, 400)}`); }))),
       API, admin, home, each, wait, button, demoPassword,
       open: () => each(async ({ page }) => {
         await page.goto(WEB);
@@ -172,6 +202,7 @@ async function run(slot, scenario) {
     await browser.close();
     server.close();
     backend.kill();
+    site?.kill();
   }
 }
 

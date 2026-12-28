@@ -62,6 +62,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Бөхийн хэсгийн мэдээлэл: GET /bukh/[path]
+  Future<Object?> bukhGet(String path) async {
+    try {
+      return await api.get('/bukh/$path');
+    } on ApiException catch (e) {
+      // Эрх нь хаагдсан байж магадгүй: дүгнэлтийг зөвхөн /me гаргана
+      if (e.status == 403) unawaited(fetchMe().then<void>((_) {}, onError: (_) {}));
+      rethrow;
+    }
+  }
+
   int _meSent = 0, _meApplied = 0;
 
   /// GET /me. Бөхийн эрх нээгдсэн, хаагдсаныг эндээс мэднэ. Алдаа (интернэтгүй, 500 …) эрхэд нөлөөлөхгүй.

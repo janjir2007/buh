@@ -16,7 +16,7 @@ const files = path.join(os.tmpdir(), DB);
 Object.assign(process.env, {
   DB_NAME: DB,
   PORT: String(4401 + SLOT),
-  CORS_ORIGIN: `http://localhost:${3461 + SLOT}`,
+  CORS_ORIGIN: [`http://localhost:${3461 + SLOT}`, process.env.E2E_EXTRA_ORIGIN].filter(Boolean).join(","),
   TRUST_PROXY: "0",
   NODE_ENV: "test",
   UPLOAD_DIR: path.join(files, "uploads"),
