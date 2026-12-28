@@ -372,6 +372,10 @@ class BukhProfile {
   /// weight, height, aimag, sum, club, phone. Мэдэгдэхгүй бол хоосон.
   final Map<String, String> values;
   final Map<String, ProfileChange> pending, rejected;
+  final bool hasPassword;
+
+  /// Нэвтрэх дугаар нь саяхан солигдсон
+  final bool phoneChanged;
 
   BukhProfile(Json j)
     : card = WrestlerCard(j),
@@ -380,7 +384,9 @@ class BukhProfile {
         for (final f in const ['weight', 'height']) f: j[f] is num ? '${_i(j[f])}' : '',
       },
       pending = _changes(j['pending']),
-      rejected = _changes(j['rejected']);
+      rejected = _changes(j['rejected']),
+      hasPassword = j['hasPassword'] == true,
+      phoneChanged = j['phoneChangedAt'] != null;
 
   static Map<String, ProfileChange> _changes(Object? v) => {for (final c in asList(v, ProfileChange.new)) c.field: c};
 }

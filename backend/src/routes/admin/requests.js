@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { ENTRY_STATUSES, REQUEST_STATUSES } = require('../../config/constants');
-const { TYPES, decide } = require('../../services/requests');
+const { TYPES, decide, phoneVerified } = require('../../services/requests');
 const { sendPrivate } = require('../../services/files');
 const { notFound } = require('../../services/errors');
 const { validate, findOr404, paginate, parseId, queryEnum, queryId } = require('../../services/validate');
@@ -15,7 +15,8 @@ const EXTRA = {
   entries: (r) => ({ tournament: { id: r.tournament.id, name: r.tournament.name, date: r.tournament.date, size: r.tournament.size } }),
   roles: (r) => ({ name: r.name, aimag: r.aimag, titleLevel: r.titleLevel, user: { name: r.user.name, phone: r.user.phone }, hasPhoto: true }),
   titles: (r) => ({ title: titleView(r.title), year: r.year, naadam: r.naadam, hasPhoto: true }),
-  profiles: (r) => ({ field: r.field, oldValue: r.oldValue, newValue: r.newValue }),
+  // verified: шинэ дугаарыг кодоор баталсан эсэх. false бол зөвшөөрөх боломжгүй.
+  profiles: (r) => ({ field: r.field, oldValue: r.oldValue, newValue: r.newValue, ...(r.field === 'phone' && { verified: phoneVerified(r, r.wrestler) }) }),
 };
 const view = (type) => (r) => ({
   id: r.id, status: r.status, reason: r.reason, createdAt: r.createdAt, decidedAt: r.decidedAt, wrestler: card(r.wrestler), ...EXTRA[type](r),

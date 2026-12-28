@@ -174,7 +174,9 @@ test('акаунт устгах: хувийн мэдээлэл бүгд арил
   await api('PUT', `/api/app/me/follows/${me.w.id}`, { token: me.token });
   await db.RoleRequest.create({ userId: me.user.id, name: 'А', aimag: 'Б', photo: 'gone.jpg', status: 'approved' });
   fs.writeFileSync(`${process.env.PRIVATE_DIR}/gone.jpg`, JPG);
-  await api('POST', '/api/app/bukh/profile-changes', { token: me.token, body: { field: 'phone', value: h.nextPhone() } });
+  const to = h.nextPhone();
+  await api('POST', '/api/app/bukh/phone-code', { token: me.token, body: { phone: to, password: 'password-1' } });
+  assert.equal((await api('POST', '/api/app/bukh/profile-changes', { token: me.token, body: { field: 'phone', value: to, password: 'password-1', code: '1234' } })).status, 201);
   assert.equal((await api('DELETE', '/api/app/me', { token: me.token, body: { password: 'буруу-нууц' } })).status, 400);
   assert.equal((await api('DELETE', '/api/app/me', { token: me.token })).status, 400);
   assert.equal((await api('DELETE', '/api/app/me', { token: me.token, body: { password: 'password-1' } })).status, 200);

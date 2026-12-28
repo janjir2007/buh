@@ -9,12 +9,15 @@ const { pointHistory, rankOf } = require('../../services/ranking');
 const { seasonRecord } = require('../../services/records');
 const { currentYear } = require('../../services/seasons');
 const {
-  cancelEntry, cancellable, latestRequests, submitEntry, submitProfileChanges, submitTitle,
+  NOTICE, assertPhoneChange, cancelEntry, cancellable, latestRequests, submitEntry, submitProfileChanges, submitTitle,
 } = require('../../services/requests');
 const { sides, matchesOf, upcoming, withCounts } = require('../../services/tournaments');
 const { validate, parseId } = require('../../services/validate');
 const { bio, card, matchView, titleView, tournamentView } = require('../../services/views');
 const { beatenIn, bouts, nextTitle, titlesOf } = require('../../services/wrestlers');
+const { confirmPassword, currentRule } = require('../../services/auth');
+const { sendCode } = require('../../services/sms');
+const limits = require('../../middleware/limits');
 const upload = require('../../middleware/upload');
 
 // Зөвхөн req.wrestler буюу нэвтэрсэн бөхийн өөрийнх нь мэдээлэл. Бөхийн id-г хүсэлтээс хэзээ ч уншихгүй.
@@ -184,17 +187,32 @@ const changeView = ({ id, field, oldValue, newValue, status, reason, createdAt }
 router.get('/profile', async (req, res) => {
   const last = latestRequests(await ProfileChange.findAll({ where: { wrestlerId: req.wrestler.id }, order: [['id', 'DESC']] }), 'field').reverse();
   const only = (status) => last.filter((c) => c.status === status).map(changeView);
+  // Саяхан солигдсон бол апп "шинэ дугаараараа нэвтэрнэ" гэж сануулна
+  const moved = await ProfileChange.findOne({
+    where: { wrestlerId: req.wrestler.id, field: 'phone', status: 'approved', newValue: req.user.phone ?? '', decidedAt: { [Op.gt]: new Date(clock.now() - NOTICE) } },
+    order: [['id', 'DESC']],
+  });
   // Өөрийнх нь утас: зөвхөн өөрт нь
-  res.json({ ...bio(req.wrestler), phone: req.user.phone, pending: only('pending'), rejected: only('rejected') });
+  res.json({
+    ...bio(req.wrestler), phone: req.user.phone, hasPassword: Boolean(req.user.passwordHash), phoneChangedAt: moved?.decidedAt ?? null, pending: only('pending'), rejected: only('rejected'),
+  });
 });
 router.get('/profile-changes', async (req, res) => {
   const rows = await ProfileChange.findAll({ where: { wrestlerId: req.wrestler.id }, order: [['id', 'DESC']], limit: 50 });
   res.json(rows.map(changeView));
 });
-router.post('/profile-changes', async (req, res) => {
+// Утас солих: код ШИНЭ дугаар руу очно. Дараа нь profile-changes-д code, password-той илгээнэ.
+router.post('/phone-code', limits.password(), ...limits.sendCode(), async (req, res) => {
+  const { phone } = validate(req.body, { phone: { label: 'Утас', type: 'phone', required: true } });
+  if (req.user.passwordHash) await confirmPassword(req.user, validate(req.body, { password: currentRule }).password);
+  await assertPhoneChange(req.wrestler, req.user, phone);
+  await sendCode(phone, 'phone');
+  res.json({ message: 'Код илгээлээ. Мессежээ шалгана уу.' });
+});
+router.post('/profile-changes', ...limits.phoneChange(), async (req, res) => {
   // { field, value } эсвэл хамт шийдэх хэд: { changes: [{ field, value }] }
   const many = req.body?.changes !== undefined;
-  const rows = await submitProfileChanges(req.wrestler.id, req.user, many ? req.body.changes : [req.body]);
+  const rows = await submitProfileChanges(req.wrestler.id, req.user, req.body);
   res.status(201).json(many ? rows.map(changeView) : changeView(rows[0]));
 });
 router.delete('/profile-changes/:id', async (req, res) => {

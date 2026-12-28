@@ -89,6 +89,8 @@ export type RequestRow = {
   field?: string;
   oldValue?: string;
   newValue?: string;
+  // Phone only: the wrestler proved the new number with an SMS code
+  verified?: boolean;
 };
 
 export type PointRule = {

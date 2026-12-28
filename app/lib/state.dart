@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'clock.dart';
+import 'labels.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -91,6 +92,16 @@ class AppState extends ChangeNotifier {
     if (me['id'] is! num || !me.containsKey('wrestler')) return;
     final id = asJson(me['wrestler'])['id'], was = api.wrestlerId;
     requestPending = asJson(me['roleRequest'])['status'] == 'pending';
+    final phone = me['phone'] is String ? me['phone']! as String : '', before = api.phone;
+    if (phone != before) {
+      await api.setPhone(phone);
+      if (before != null && !login && phone.isNotEmpty) {
+        final text = me['hasPassword'] == true
+            ? 'Таны дугаар солигдлоо. Одооноос ${phoneText(phone)} дугаараар нэвтэрнэ үү.'
+            : 'Таны утасны дугаар ${phoneText(phone)} болж солигдлоо.';
+        showMessage(text, action: 'Ойлголоо', onAction: () {});
+      }
+    }
     if (id is int) {
       if (id != was) await api.setWrestler(id);
       if (login) {
@@ -199,6 +210,9 @@ class AppState extends ChangeNotifier {
 
   /// Бүртгүүлэх, нууц үг сэргээх код (SMS) илгээнэ
   Future<void> sendCode(String phone, {required bool register}) => api.post('/auth/${register ? 'register' : 'reset'}/code', {'phone': phone});
+
+  /// Бөхийн шинэ дугаар руу код. [password]: нууц үггүй бүртгэлд null.
+  Future<void> sendPhoneCode(String phone, String? password) => api.post('/bukh/phone-code', {'phone': phone, 'password': ?password});
 
   Future<void> register({required String name, required String phone, required String password, required String code}) =>
       _session(api.post('/auth/register', {'name': name, 'phone': phone, 'password': password, 'code': code}));

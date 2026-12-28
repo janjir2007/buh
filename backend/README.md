@@ -78,6 +78,7 @@ Token: `Authorization: Bearer <token>`. Алдаа: `{ "message": "…" }` мо�
 - `GET /me/follows`: бөх бүрд `now` (амьд тэмцээн дэх байдал), `wins` (өнөөдрийн ялалтууд: `matchId`, `round`, `final`, `finishedAt`; чөлөөтэй давсан орохгүй). Апп "Яллаа!" дэлгэцийг `wins`-ээс гаргана.
 - `GET /bukh/home`: `state` = `normal`, `match_day`, `won`, `out`. `out` ба түрүүлсэн `won` сүүлийн барилдааных нь өдрийн эцэс хүртэл (УБ), тэмцээн `live` хэвээр ч; үлдсэн бөхийнх шөнөжин хэвээр. `onlyToday: false` бол ялалтууд нь нэгээс олон өдрийнх ("Энэ тэмцээнд").
 - `DELETE /bukh/tournaments/:id/entry` `{ status }`: оноолт хүртэл (`entry.canCancel`), зөвшөөрсөн ч. `status` нь апп дээр харагдаж байсан төлөв, өөрчлөгдсөн бол 409.
+- `POST /bukh/phone-code` `{ phone, password }`: утас солих код ШИНЭ дугаар руу. Дараа нь `profile-changes`-д утастай хамт `code`, `password` заавал (нууц үггүй хэрэглэгчээс нууц үг асуухгүй). Код нь `phone` зориулалттай: бүртгүүлэх, сэргээх код таарахгүй.
 - `POST /bukh/profile-changes`: `{ field, value }` эсвэл `{ changes: [{ field, value }] }` (бүгд эсвэл юу ч биш). `GET /bukh/profile`: `pending`, `rejected` (сүүлийн хүсэлт, 30 хоног).
 - `GET /bukh/titles`: `state` = `owned`, `pending`, `null` (мэдүүлж болно).
 - `POST`, `DELETE /bukh/ready` `{ matchId }`: "Би танхимд ирлээ", Болих. Одоогийн барилдаан нь биш, эхэлсэн, эсвэл оноолтыг буцааж авсан бол 409.

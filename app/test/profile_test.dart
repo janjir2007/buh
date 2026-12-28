@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:buh_app/api.dart';
 import 'package:buh_app/screens/shell.dart';
+import 'package:buh_app/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,7 +22,7 @@ Json change(int id, String field, String from, String to, {String status = 'pend
 /// Мэдээлэл, өөрчлөлтийн хүсэлтээ санадаг хуурамч сервер
 class Profile extends Bukh {
   List<Json> pending = [], rejected = [];
-  Json data = {...khasbaatar, 'sum': 'Галуут', 'club': 'Их Тал', 'height': 184, 'weight': 118, 'phone': '88110000'};
+  Json data = {...khasbaatar, 'sum': 'Галуут', 'club': 'Их Тал', 'height': 184, 'weight': 118, 'phone': '88110000', 'hasPassword': true};
   Profile() : super(normal()) {
     api.on('GET /bukh/profile', (_) => {...data, 'pending': pending, 'rejected': rejected});
     api.on('POST /bukh/profile-changes', (r) {
@@ -34,6 +36,7 @@ class Profile extends Bukh {
   }
 }
 
+const changed = 'Таны дугаар солигдлоо. Одооноос 9911 2233 дугаараар нэвтэрнэ үү.', phoneCode = 'POST /bukh/phone-code';
 const post = 'POST /bukh/profile-changes', waiting = 'Хянагдаж байна';
 
 Future<void> openMe(WidgetTester tester, Bukh b, {Size size = const Size(390, 844), double textScale = 1}) async {
@@ -143,12 +146,110 @@ void main() {
     expect((body(b.api.sent.lastWhere((r) => r.method == 'POST'))['changes']! as List).length, 2);
     b.pending = [];
     await later(tester, 31);
+    await stop(tester);
+  });
+
+  testWidgets('утас: шинэ дугаарт код, одоогийн нууц үг; буруу код дэлгэц дээрээ; зөв кодоор л хүсэлт явна', (tester) async {
+    final b = Profile()..api.on(phoneCode, (_) => {'message': 'Код илгээлээ.'});
+    final ok = b.api.routes[post]!;
+    await openMe(tester, b);
     await edit(tester, 'Утас');
     expect(find.textContaining('шинэ дугаараараа нэвтэрнэ'), findsOneWidget);
-    await tester.enterText(field('Утас'), '9911');
-    await tap(tester, 'Илгээх');
+    await tester.enterText(field('Шинэ дугаар'), '9911');
+    await tap(tester, 'Код авах');
     expect(find.text('8 оронтой дугаараа бичнэ үү.'), findsOneWidget);
-    expect(b.api.count(post), 2);
+    await tester.enterText(field('Шинэ дугаар'), '99112233');
+    await tap(tester, 'Код авах');
+    expect(find.text('Одоогийн нууц үгээ бичнэ үү.'), findsOneWidget);
+    expect(b.api.count(phoneCode), 0);
+    await tester.enterText(field('Одоогийн нууц үг'), 'password-1');
+    await tap(tester, 'Код авах');
+    expect(body(b.api.sent.lastWhere((r) => r.method == 'POST')), {'phone': '99112233', 'password': 'password-1'});
+    expect(find.textContaining('9911 2233 дугаарт код илгээлээ'), findsOneWidget);
+    expect(find.text('Код дахин илгээх'), findsNothing);
+    await tap(tester, 'Илгээх');
+    expect(find.text('Кодоо бичнэ үү.'), findsOneWidget);
+    expect(b.api.count(post), 0);
+    b.api.on(post, (_) => const Reply(400, {'message': 'Код буруу эсвэл хугацаа нь дууссан байна.'}));
+    await tester.enterText(field('Код'), '9999');
+    await tap(tester, 'Илгээх');
+    expect(find.text('Код буруу эсвэл хугацаа нь дууссан байна.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Код дахин илгээх');
+    expect(b.api.count(phoneCode), 2);
+    expect(find.text('Код дахин илгээх'), findsNothing);
+    b.api.on(post, ok);
+    await tester.enterText(field('Код'), '1234');
+    await tap(tester, 'Илгээх');
+    expect(body(b.api.sent.lastWhere((r) => r.url.path.endsWith('profile-changes') && r.method == 'POST')), {
+      'changes': [
+        {'field': 'phone', 'value': '99112233'},
+      ],
+      'code': '1234',
+      'password': 'password-1',
+    });
+    expect(find.text('8811 0000, шинэ 9911 2233'), findsOneWidget);
+    await stop(tester);
+  });
+
+  testWidgets('утас: буруу нууц үг, интернэтгүй бол код руу шилжихгүй; дугаараа буцаж засна; нууц үггүй бол асуухгүй', (tester) async {
+    final b = Profile()..api.on(phoneCode, (_) => const Reply(400, {'message': 'Одоогийн нууц үг буруу байна.'}));
+    await openMe(tester, b);
+    await edit(tester, 'Утас');
+    await tester.enterText(field('Шинэ дугаар'), '99112233');
+    await tester.enterText(field('Одоогийн нууц үг'), 'x');
+    await tap(tester, 'Код авах');
+    expect(find.text('Одоогийн нууц үг буруу байна.'), findsOneWidget);
+    b.api.offline = true;
+    await tap(tester, 'Код авах');
+    expect(find.textContaining('Сервертэй холбогдож'), findsOneWidget);
+    expect(find.text('Код авах'), findsOneWidget);
+    b.api
+      ..offline = false
+      ..on(phoneCode, (_) => {'message': 'ok'});
+    await tap(tester, 'Код авах');
+    await tap(tester, 'Дугаараа засах');
+    expect(tester.widget<EditableText>(field('Шинэ дугаар')).controller.text, '99112233');
+    await stop(tester);
+
+    final social = Profile()..api.on(phoneCode, (_) => {'message': 'ok'});
+    social.data = {...social.data, 'phone': null, 'hasPassword': false};
+    await openMe(tester, social);
+    await edit(tester, 'Утас');
+    expect(find.text('Одоогийн нууц үг'), findsNothing);
+    await tester.enterText(field('Шинэ дугаар'), '99112233');
+    await tap(tester, 'Код авах');
+    expect(body(social.api.sent.lastWhere((r) => r.method == 'POST')), {'phone': '99112233'});
+    await stop(tester);
+  });
+
+  testWidgets('дугаар зөвшөөрөгдөхөд: шинэ дугаараараа нэвтэрнэ гэж хэлнэ, апп хаалттай байсан ч; нэг л удаа', (tester) async {
+    final b = Profile();
+    var phone = '88110000';
+    final me = b.api.routes['GET /me']!;
+    b.api.on('GET /me', (r) async => {...(await me(r))! as Json, 'phone': phone});
+    final state = await open(tester, b);
+    expect(find.textContaining('дугаараар нэвтэрнэ'), findsNothing);
+    phone = '99112233';
+    b.data = {...b.data, 'phone': phone, 'phoneChangedAt': '2026-12-28T04:00:00Z'};
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(changed), findsOneWidget);
+    await tester.tap(find.text('Ойлголоо'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Би').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Та одоо энэ дугаараар нэвтэрнэ.'), findsOneWidget);
+    await later(tester, 31);
+    expect(find.text(changed), findsNothing);
+    // Апп хаалттай байхад солигдсон
+    phone = '99112244';
+    final again = AppState(ApiClient(baseUrl: 'http://test', client: b.api.client));
+    await again.start();
+    expect(again.api.phone, '99112233');
+    await state.logout();
+    expect(state.api.phone, isNull);
     await stop(tester);
   });
 
@@ -209,6 +310,15 @@ void main() {
     await later(tester, 31);
     await edit(tester, 'Нутаг');
     await tap(tester, 'Илгээх');
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.bySemanticsLabel('Хаах'));
+    await tester.pumpAndSettle();
+    b.api.on(phoneCode, (_) => {'message': 'ok'});
+    await edit(tester, 'Утас');
+    await tester.enterText(field('Шинэ дугаар'), '99112233');
+    await tester.enterText(field('Одоогийн нууц үг'), 'password-1');
+    await tap(tester, 'Код авах');
+    expect(find.text('Дугаараа засах'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await stop(tester);
   });

@@ -76,6 +76,13 @@ export function Requests() {
                           {r.tournament.name}, {longDate(r.tournament.date)}
                         </div>
                       )}
+                      {r.verified === true && <div><span className="pill blue">Дугаар баталгаажсан</span></div>}
+                      {r.verified === false && (
+                        <div>
+                          <span className="pill gold">Дугаар баталгаажаагүй</span>
+                          <div>Энэ дугаар бөхийнх мөн эсэхийг мессежийн кодоор шалгаагүй тул зөвшөөрөх боломжгүй. Татгалзвал бөх апп-аас дахин илгээнэ.</div>
+                        </div>
+                      )}
                       {rowErrors[r.id] && (
                         <div className="done-no" role="alert">
                           {rowErrors[r.id]}
@@ -91,7 +98,7 @@ export function Requests() {
                       <button type="button" className="btn soft no" disabled={busy} onClick={() => setDialog({ kind: "reject", row: r })}>
                         Татгалзах
                       </button>
-                      <button type="button" className="btn" disabled={busy} onClick={() => askYes(r)}>
+                      <button type="button" className="btn" disabled={busy || r.verified === false} onClick={() => askYes(r)}>
                         Зөвшөөрөх
                       </button>
                     </div>

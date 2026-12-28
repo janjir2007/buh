@@ -459,7 +459,7 @@ const PARTS = {
     await shot("104-bukh-removed");
   }],
   // Апп → жинхэнэ админ хуудас → апп: хүсэлт бүр татгалзсан, зөвшөөрсөн. Үйлдлийг 390 дээр хийж, 360 нь мөн харна.
-  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, each, compare }) => {
+  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, each, compare, demoPassword }) => {
     const me = pages[0].page, name = "Ж.Хасбаатар";
     const press = async (text, exact) => { await button(me, text, exact).click(); await wait(500); };
     // Табаас гараад буцахад шууд шинэчилнэ
@@ -546,6 +546,38 @@ const PARTS = {
     await wait(500);
     await shot("119-profile-place");
     await tap("Хаах");
+
+    // ---- Утас: шинэ дугаарт очсон кодоор баталж байж л хүсэлт явна (mock код 1234) ----
+    const loginStatus = async (phone) => (await fetch(`${API}/api/app/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, password: demoPassword }) })).status;
+    await tap("Утас засах");
+    await wait(500);
+    await type("Шинэ дугаар", (width) => `99112${width}`);
+    await type("Одоогийн нууц үг", demoPassword);
+    await shot("128-phone");
+    await tap("Код авах");
+    await see("дугаарт код илгээлээ");
+    await type("Код", "9999", me);
+    await press("Илгээх");
+    await see("Код буруу", 12_000, me);
+    await shot("129-phone-code");
+    await type("Код", "1234", me);
+    await press("Илгээх");
+    await see("шинэ 9911 2", 12_000, me);
+    await shot("130-phone-pending");
+    await staff.goto(`${STAFF}/requests?tab=profiles`);
+    await staff.locator(".list li", { hasText: name }).getByText("Дугаар баталгаажсан", { exact: true }).waitFor();
+    await staff.screenshot({ path: path.join(__dirname, "..", "screenshots", "admin-phone.png") });
+    await button(pages[1].page, "Хаах").click();
+    await decide("profiles", true);
+    await see("Таны дугаар солигдлоо", 35_000);
+    await shot("131-phone-changed");
+    await tap("Ойлголоо");
+    await reload("Би");
+    await see("Та одоо энэ дугаараар нэвтэрнэ.");
+    await shot("132-phone-done");
+    const { width: mine } = pages.find((p) => p.page === me);
+    const [newLogin, oldLogin] = [await loginStatus(`99112${mine}`), await loginStatus("88110000")];
+    if (newLogin !== 200 || oldLogin === 200) throw new Error(`Шинэ дугаар ${newLogin}, хуучин ${oldLogin}`);
 
     // ---- Миний амжилт, цол ----
     await tap("Миний амжилт, цол");

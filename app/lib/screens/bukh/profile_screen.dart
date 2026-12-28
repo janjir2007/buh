@@ -11,6 +11,7 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/input_field.dart';
+import '../../widgets/resend_code.dart';
 import '../../widgets/select_field.dart';
 import '../../widgets/ui.dart';
 import 'page.dart';
@@ -38,7 +39,7 @@ const _rows = <_Row>[
 String _shown(_Row row, String? Function(String field) value) {
   final values = [
     for (final f in row.fields)
-      if (value(f) case final v? when v.isNotEmpty) f == 'phone' && v.length == 8 ? '${v.substring(0, 4)} ${v.substring(4)}' : v,
+      if (value(f) case final v? when v.isNotEmpty) f == 'phone' ? phoneText(v) : v,
   ];
   return values.isEmpty ? '' : '${values.join(', ')}${row.unit}';
 }
@@ -58,19 +59,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final sent = await openSheet<bool>(
       context,
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
-      builder: (_) => _Edit(row, _page.data!, send: _send),
+      builder: (_) => _Edit(row, _page.data!, send: _send, sendCode: _state.sendPhoneCode),
     );
     if (sent == true) _state.showMessage('Хүсэлт илгээлээ. Холбоо шалгасны дараа өөрчлөгдөнө.');
   }
 
   /// null: хадгалагдсан, үгүй бол алдаа
-  Future<String?> _send(Map<String, String> values) async {
+  Future<String?> _send(Map<String, String> values, {String? code, String? password}) async {
     String? error;
     try {
       await _state.api.post('/bukh/profile-changes', {
         'changes': [
           for (final e in values.entries) {'field': e.key, 'value': e.value},
         ],
+        'code': ?code,
+        'password': ?password,
       });
     } on ApiException catch (e) {
       error = e.message;
@@ -175,6 +178,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           pending.isEmpty ? value : '$value, шинэ ${_shown(row, (f) => p.pending[f]?.value ?? p.values[f])}',
           style: ts(17, weight: w600, color: now.isEmpty && pending.isEmpty ? C.mute : C.ink),
         ),
+        if (row.fields.contains('phone') && p.phoneChanged && p.hasPassword) Text('Та одоо энэ дугаараар нэвтэрнэ.', style: ts(15, color: C.blue)),
         for (final c in rejected)
           Text(
             'Татгалзсан (${_shown((label: '', fields: [c.field], unit: row.unit), (_) => c.value)})${c.reason.isEmpty ? '' : ': ${c.reason}'}',
@@ -234,53 +238,83 @@ class _Note extends StatelessWidget {
 }
 
 /// Засах цонх. Сервер хүлээж автал хаагдахгүй, алдаа гарвал бичсэн нь үлдэнэ.
+/// Утас: шинэ дугаарт очсон кодоор баталсны дараа л илгээнэ (дугаарын эзэн нууц үг сэргээж чаддаг).
 class _Edit extends StatefulWidget {
   final _Row row;
   final BukhProfile profile;
-  final Future<String?> Function(Map<String, String>) send;
-  const _Edit(this.row, this.profile, {required this.send});
+  final Future<String?> Function(Map<String, String> values, {String? code, String? password}) send;
+  final Future<void> Function(String phone, String? password) sendCode;
+  const _Edit(this.row, this.profile, {required this.send, required this.sendCode});
 
   @override
   State<_Edit> createState() => _EditState();
 }
 
 class _EditState extends State<_Edit> {
-  late final _values = {for (final f in widget.row.fields) f: TextEditingController(text: widget.profile.values[f])};
+  late final _values = {for (final f in widget.row.fields) f: TextEditingController(text: _isPhone ? '' : widget.profile.values[f])};
+  final _password = TextEditingController(), _code = TextEditingController();
+  late final bool _isPhone = widget.row.fields.contains('phone'), _askPassword = _isPhone && widget.profile.hasPassword;
   bool _busy = false;
+
+  /// Хэдэн код илгээсэн, кодоо бичих алхам
+  int _sent = 0;
+  bool _codeStep = false;
   String? _error;
 
   @override
   void dispose() {
-    for (final c in _values.values) {
+    for (final c in [..._values.values, _password, _code]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _go() async {
+  String? _problem(Map<String, String> values, Map<String, String> changed) {
+    if (_codeStep) return _code.text.isEmpty ? 'Кодоо бичнэ үү.' : null;
+    if (_isPhone && values['phone']!.length != 8) return '8 оронтой дугаараа бичнэ үү.';
+    if (values.values.any((v) => v.isEmpty)) return 'Шинэ утгаа бичнэ үү.';
+    if (changed.isEmpty) return 'Шинэ утга одоогийнхтой ижил байна.';
+    return _askPassword && _password.text.isEmpty ? 'Одоогийн нууц үгээ бичнэ үү.' : null;
+  }
+
+  Future<void> _go({bool resend = false}) async {
     if (_busy) return;
     final values = {for (final e in _values.entries) e.key: e.value.text.trim()};
     final changed = Map.of(values)..removeWhere((f, v) => v == (widget.profile.values[f] ?? ''));
-    final error = values.values.any((v) => v.isEmpty)
-        ? 'Шинэ утгаа бичнэ үү.'
-        : changed.isEmpty
-        ? 'Шинэ утга одоогийнхтой ижил байна.'
-        : (changed['phone']?.length ?? 8) != 8
-        ? '8 оронтой дугаараа бичнэ үү.'
-        : null;
+    final error = resend ? null : _problem(values, changed);
     setState(() {
       _error = error;
       _busy = error == null;
     });
     if (error != null) return;
-    final problem = await widget.send(changed);
+    final password = _askPassword ? _password.text : null, askCode = _isPhone && (!_codeStep || resend);
+    String? problem;
+    if (askCode) {
+      try {
+        await widget.sendCode(values['phone']!, password);
+      } on ApiException catch (e) {
+        problem = e.message;
+      }
+    } else {
+      problem = await widget.send(changed, code: _isPhone ? _code.text : null, password: password);
+    }
     if (!mounted) return;
-    if (problem == null) return Navigator.pop(context, true);
+    if (problem == null && !askCode) return Navigator.pop(context, true);
     setState(() {
       _busy = false;
       _error = problem;
+      if (problem == null) {
+        _codeStep = true;
+        _sent++;
+        _code.clear();
+      }
     });
   }
+
+  void _back() => setState(() {
+    _codeStep = false;
+    _error = null;
+  });
 
   @override
   Widget build(BuildContext context) => Column(
@@ -292,27 +326,32 @@ class _EditState extends State<_Edit> {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text('${widget.row.label} засах', style: ts(24, weight: w800, height: 1.2, em: -0.02)),
+              child: Text(_codeStep ? 'Код оруулах' : '${widget.row.label} засах', style: ts(24, weight: w800, height: 1.2, em: -0.02)),
             ),
           ),
           Transform.translate(offset: const Offset(12, 0), child: IconTap(Ic.close, 'Хаах', () => Navigator.pop(context))),
         ],
       ),
       const SizedBox(height: 6),
-      for (final f in widget.row.fields) ...[
-        if (f == 'aimag')
-          SelectField(
-            label: 'Аймаг',
-            options: aimags,
-            index: aimags.contains(_values[f]!.text) ? aimags.indexOf(_values[f]!.text) : null,
-            hint: 'Аймгаа сонгоно уу',
-            onPick: (i) => setState(() => _values[f]!.text = aimags[i]),
-          )
-        else
-          _input(f, _values[f]!),
+      if (_codeStep) ...[
+        Text('${phoneText(_values['phone']!.text)} дугаарт код илгээлээ. Мессежээ шалгана уу.', style: ts(16, color: C.mute)),
+        const SizedBox(height: 12),
+        InputField(
+          key: const ValueKey('code'),
+          label: 'Код',
+          hint: 'Мессежээр ирсэн код',
+          controller: _code,
+          keyboard: TextInputType.number,
+          autofill: AutofillHints.oneTimeCode,
+          formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+          height: 54,
+          gap: 6,
+          onChanged: _typed,
+          onDone: () => FocusScope.of(context).unfocus(),
+        ),
         const SizedBox(height: 14),
-      ],
-      if (widget.row.fields.contains('phone')) ...[const _Note('Холбоо зөвшөөрсний дараа та шинэ дугаараараа нэвтэрнэ.'), const SizedBox(height: 14)],
+      ] else
+        ..._fields(),
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -321,9 +360,52 @@ class _EditState extends State<_Edit> {
             child: Text(_error!, style: ts(16, color: C.error)),
           ),
         ),
-      BigButton(_busy ? 'Илгээж байна…' : 'Илгээх', height: 56, busy: _busy, onTap: _go),
+      BigButton(
+        _busy
+            ? 'Илгээж байна…'
+            : _isPhone && !_codeStep
+            ? 'Код авах'
+            : 'Илгээх',
+        height: 56,
+        busy: _busy,
+        onTap: () => unawaited(_go()),
+      ),
+      if (_codeStep) ...[
+        ResendCode(key: ValueKey(_sent), onTap: _busy ? null : () => unawaited(_go(resend: true))),
+        Center(child: TextLink('Дугаараа засах', _busy ? null : _back)),
+      ],
     ],
   );
+
+  void _typed() => setState(() => _error = null);
+
+  List<Widget> _fields() => [
+    for (final f in widget.row.fields) ...[
+      if (f == 'aimag')
+        SelectField(
+          label: 'Аймаг',
+          options: aimags,
+          index: aimags.contains(_values[f]!.text) ? aimags.indexOf(_values[f]!.text) : null,
+          hint: 'Аймгаа сонгоно уу',
+          onPick: (i) => setState(() => _values[f]!.text = aimags[i]),
+        )
+      else
+        _input(f, _values[f]!),
+      const SizedBox(height: 14),
+    ],
+    if (_askPassword) ...[
+      PasswordField(label: 'Одоогийн нууц үг', controller: _password, onChanged: _typed, onDone: () => FocusScope.of(context).unfocus()),
+      const SizedBox(height: 14),
+    ],
+    if (_isPhone) ...[
+      _Note(
+        widget.profile.hasPassword
+            ? 'Шинэ дугаарт тань код илгээнэ. Холбоо зөвшөөрсний дараа та шинэ дугаараараа нэвтэрнэ.'
+            : 'Шинэ дугаарт тань код илгээнэ.',
+      ),
+      const SizedBox(height: 14),
+    ],
+  ];
 
   Widget _input(String f, TextEditingController c) {
     final digits = switch (f) {
@@ -336,7 +418,7 @@ class _EditState extends State<_Edit> {
       'height' => 'Өндөр, см',
       'sum' => 'Сум',
       'club' => 'Дэвжээ',
-      _ => 'Утас',
+      _ => 'Шинэ дугаар',
     };
     return InputField(
       label: label,
@@ -347,7 +429,7 @@ class _EditState extends State<_Edit> {
       formatters: [if (digits > 0) FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(digits > 0 ? digits : 100)],
       height: 54,
       gap: 6,
-      onChanged: () => setState(() => _error = null),
+      onChanged: _typed,
       onDone: () => FocusScope.of(context).unfocus(),
     );
   }

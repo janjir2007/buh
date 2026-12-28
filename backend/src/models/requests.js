@@ -2,7 +2,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const { ENTRY_STATUSES, REQUEST_STATUSES, PROFILE_FIELDS, TITLE_LEVELS } = require('../config/constants');
-const { need, str, int, oneOf } = require('./fields');
+const { need, str, int, maybeInt, oneOf } = require('./fields');
 
 const decision = (statuses = REQUEST_STATUSES) => ({
   status: oneOf(statuses, 'pending'),
@@ -33,6 +33,8 @@ const ProfileChange = sequelize.define('ProfileChange', {
   field: oneOf(PROFILE_FIELDS),
   oldValue: str(),
   newValue: need(),
+  // Зөвхөн утас: шинэ дугаарыг кодоор баталсан хэрэглэгч. null бол зөвшөөрч болохгүй.
+  verifiedUserId: maybeInt(),
   ...decision(),
 });
 

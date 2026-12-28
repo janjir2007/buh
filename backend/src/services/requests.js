@@ -1,8 +1,10 @@
 // 4 төрлийн хүсэлт: илгээх, болих, батлах, татгалзах.
 const { Entry, Match, ProfileChange, RoleRequest, Title, TitleRequest, User, Wrestler, WrestlerTitle } = require('../models');
 const { lockTournament } = require('./bracket');
+const { confirmPassword, currentRule } = require('./auth');
 const { clock, today } = require('./dates');
 const { ApiError, bad, conflict, notFound } = require('./errors');
+const { useCode } = require('./sms');
 const { validate } = require('./validate');
 const { registrationState } = require('./views');
 const audit = require('./audit');
@@ -174,28 +176,53 @@ const assertPhoneFree = async (phone, transaction) => {
   if (await User.count({ where: { phone }, transaction })) throw conflict('Энэ утасны дугаар бүртгэлтэй байна.');
 };
 
-async function submitProfileChange(wrestler, user, body, transaction) {
+// { field, value } эсвэл { changes: [{ field, value }] }
+const changesOf = (body) => (body?.changes === undefined ? [body] : body.changes);
+// Хүсэлт доторх шинэ утасны дугаар, байхгүй бол undefined
+const phoneIn = (body) => {
+  const list = changesOf(body);
+  const row = Array.isArray(list) && list.find((c) => c?.field === 'phone');
+  return row ? row.value ?? '' : undefined;
+};
+
+// Шинэ дугаар руу код илгээхээс өмнө: мессеж мөнгөтэй, буруу дугаар руу илгээхгүй
+async function assertPhoneChange(wrestler, user, phone) {
+  if (user.phone === phone) throw bad('Шинэ утга одоогийнхтой ижил байна.');
+  if (await ProfileChange.count({ where: { wrestlerId: wrestler.id, field: 'phone', status: 'pending' } })) throw conflict('Энэ мэдээллийг засах хүсэлт хянагдаж байна.');
+  await assertPhoneFree(phone);
+}
+
+// verifiedPhone: энэ transaction-д кодоор баталгаажсан дугаар. Түүнгүй бол утасны хүсэлт үүсэхгүй.
+async function submitProfileChange(wrestler, user, body, transaction, verifiedPhone = null) {
   const { field } = validate(body, { field: { label: 'Талбар', required: true, enum: Object.keys(FIELD_RULES) } });
   const { value } = validate(body, { value: FIELD_RULES[field] });
   const old = String((field === 'phone' ? user.phone : wrestler[field]) ?? '');
+  if (field === 'phone' && value !== verifiedPhone) throw bad('Шинэ дугаараа мессежийн кодоор баталгаажуулна уу.');
   if (old === String(value)) throw bad('Шинэ утга одоогийнхтой ижил байна.');
   if (await ProfileChange.count({ where: { wrestlerId: wrestler.id, field, status: 'pending' }, transaction })) {
     throw conflict('Энэ мэдээллийг засах хүсэлт хянагдаж байна.');
   }
   if (field === 'phone') await assertPhoneFree(value, transaction);
-  return ProfileChange.create({ wrestlerId: wrestler.id, field, oldValue: old, newValue: String(value) }, { transaction });
+  return ProfileChange.create({ wrestlerId: wrestler.id, field, oldValue: old, newValue: String(value), verifiedUserId: field === 'phone' ? user.id : null }, { transaction });
 }
 
 // Хэдэн талбарыг хамт (нутаг = аймаг, сум): бүгд эсвэл юу ч биш
-function submitProfileChanges(wrestlerId, user, changes) {
+async function submitProfileChanges(wrestlerId, user, body) {
+  const changes = changesOf(body);
   if (!Array.isArray(changes) || !changes.length || changes.length > Object.keys(FIELD_RULES).length) throw bad('Илгээсэн мэдээлэл буруу байна.');
   if (new Set(changes.map((c) => c?.field)).size !== changes.length) throw bad('Нэг мэдээллийг хоёр удаа илгээсэн байна.');
-  return tx(null, async (transaction) => {
+  const save = (verified) => async (transaction) => {
     const w = await lockWrestler(wrestlerId, transaction);
     const rows = [];
-    for (const c of changes) rows.push(await submitProfileChange(w, user, c, transaction));
+    for (const c of changes) rows.push(await submitProfileChange(w, user, c, transaction, verified));
     return rows;
-  });
+  };
+  if (phoneIn(body) === undefined) return tx(null, save());
+  // Утас: одоогийн нууц үг, шинэ дугаарт очсон код. Аль нэг нь буруу бол юу ч хадгалахгүй.
+  const { phone } = validate({ phone: phoneIn(body) }, { phone: FIELD_RULES.phone });
+  if (user.passwordHash) await confirmPassword(user, validate(body, { password: currentRule }).password);
+  const { code } = validate(body, { code: { label: 'Код', required: true, max: 10 } });
+  return useCode(phone, 'phone', code, save(phone));
 }
 
 // Талбар (key) бүрийн сүүлийн хүсэлт. Татгалзсаныг сар харуулна. rows: шинэ нь эхэндээ.
@@ -221,6 +248,9 @@ async function grantTitle(w, { titleId, year, naadam }, transaction) {
   if (!current || next.order > current.order) await w.update({ titleId }, { transaction });
   return row;
 }
+
+// Одоо холбоотой байгаа хэрэглэгч нь өөрөө кодоор баталсан эсэх
+const phoneVerified = (change, wrestler) => change.verifiedUserId !== null && change.verifiedUserId === wrestler.userId;
 
 // Төрөл бүр: Model, approve (мөр түгжээтэй үед ажиллана), before (түүнээс өмнө авах түгжээ)
 const TYPES = {
@@ -269,6 +299,8 @@ const TYPES = {
       if (field === 'phone') {
         const user = w.userId && await User.findByPk(w.userId, { transaction });
         if (!user) throw conflict('Бөх апп-ын хэрэглэгчтэй холбогдоогүй байна.');
+        // Дугаарын эзэн нууц үг сэргээж нэвтэрч чаддаг тул баталгаажаагүй дугаарыг хэзээ ч тавихгүй
+        if (!phoneVerified(change, w)) throw conflict('Шинэ дугаарыг мессежийн кодоор баталгаажуулаагүй тул зөвшөөрөх боломжгүй. Татгалзвал бөх апп-аас дахин илгээнэ.');
         await assertPhoneFree(newValue, transaction);
         await user.update({ phone: newValue }, { transaction });
       } else {
@@ -298,5 +330,5 @@ async function decide(type, id, { approve, reason = '', admin, options = {} }) {
 }
 
 module.exports = {
-  TYPES, FIELD_RULES, approvedCount, submitEntry, cancellable, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, addTitle, removeTitle, submitProfileChange, submitProfileChanges, latestRequests, decide,
+  TYPES, FIELD_RULES, approvedCount, submitEntry, cancellable, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, addTitle, removeTitle, submitProfileChange, submitProfileChanges, assertPhoneChange, phoneIn, phoneVerified, latestRequests, NOTICE, decide,
 };

@@ -3,9 +3,8 @@ const {
   sequelize, Follow, Notification, NotificationSetting, ProfileChange, RoleRequest, SmsCode, User, Wrestler,
 } = require('../../models');
 const { TITLE_LEVELS } = require('../../config/constants');
-const { signToken, checkPassword } = require('../../services/auth');
+const { signToken, confirmPassword, currentRule } = require('../../services/auth');
 const { clock } = require('../../services/dates');
-const { bad } = require('../../services/errors');
 const { removePrivate, withPrivate } = require('../../services/files');
 const { submitRole } = require('../../services/requests');
 const { validate, passwordRule, paginate, findOr404, parseId } = require('../../services/validate');
@@ -37,11 +36,6 @@ router.put('/', async (req, res) => {
   await req.user.update(validate(req.body, { name: { label: 'Нэр', required: true, max: 100 } }));
   res.json(await meView(req.user));
 });
-
-async function confirmPassword(user, password) {
-  if (!await checkPassword(user, password)) throw bad('Одоогийн нууц үг буруу байна.');
-}
-const currentRule = { label: 'Одоогийн нууц үг', raw: true, required: true };
 
 router.post('/password', limits.password(), async (req, res) => {
   const data = validate(req.body, { current: currentRule, password: passwordRule });

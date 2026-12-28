@@ -12,7 +12,7 @@ const SocialAccount = sequelize.define('SocialAccount', {
 // Кодыг өөрөөр нь хадгалахгүй, зөвхөн HMAC
 const SmsCode = sequelize.define('SmsCode', {
   phone: need(),
-  purpose: oneOf(['register', 'reset']),
+  purpose: oneOf(['register', 'reset', 'phone']),
   codeHash: need(),
   expiresAt: need(DataTypes.DATE),
   attempts: int(0),

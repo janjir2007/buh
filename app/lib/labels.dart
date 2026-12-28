@@ -59,6 +59,9 @@ String accusative(String name) {
   return [base, back && !RegExp(r'[жчшгкиь]$').hasMatch(low) ? 'ыг' : 'ийг'].join();
 }
 
+/// "88110000" → "8811 0000"
+String phoneText(String phone) => phone.length == 8 ? '${phone.substring(0, 4)} ${phone.substring(4)}' : phone;
+
 /// Ялалтын тооны өмнөх үг: бүгд өнөөдрийнх эсэхийг сервер хэлнэ (Улсын наадам хоёр өдөр)
 String sinceText(bool onlyToday) => onlyToday ? 'Өнөөдөр' : 'Энэ тэмцээнд';
 

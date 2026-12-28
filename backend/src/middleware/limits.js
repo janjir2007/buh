@@ -1,4 +1,5 @@
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { phoneIn } = require('../services/requests');
 
 // Тоолуур санах ойд байна: сервер дахин асахад тэглэгдэнэ.
 const MIN = 60 * 1000;
@@ -36,10 +37,17 @@ exports.sendCode = () => [
 ];
 
 // Код таахаас хамгаална
-exports.useCode = () => [
-  limiter({ windowMs: 60 * MIN, limit: 10, key: phone, message: TOO_MANY }),
+const useCode = (key) => [
+  limiter({ windowMs: 60 * MIN, limit: 10, key, message: TOO_MANY }),
   limiter({ windowMs: 60 * MIN, limit: 100, key: ip, message: TOO_MANY }),
 ];
 
+exports.useCode = () => useCode(phone);
+
 exports.social = () => limiter({ windowMs: 15 * MIN, limit: 30, key: ip, message: TOO_MANY });
-exports.password = () => limiter({ windowMs: 15 * MIN, limit: 10, key: (req) => `u${req.user.id}`, message: TOO_MANY });
+const password = () => limiter({ windowMs: 15 * MIN, limit: 10, key: (req) => `u${req.user.id}`, message: TOO_MANY });
+exports.password = password;
+
+// Бөхийн мэдээлэл засах хүсэлтэд утас байвал л: нууц үг, код таахаас хамгаална
+exports.phoneChange = () => [password(), ...useCode((req) => String(phoneIn(req.body)).replace(/\D/g, '').slice(0, 20))]
+  .map((limit) => (req, res, next) => (phoneIn(req.body) === undefined ? next() : limit(req, res, next)));
