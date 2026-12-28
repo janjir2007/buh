@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Set once in the runner; workers and web servers inherit them.
 process.env.E2E_OWNER_PASSWORD ||= randomBytes(18).toString("base64url");
 process.env.E2E_STAFF_PASSWORD ||= randomBytes(18).toString("base64url");
+process.env.E2E_DEMO_PASSWORD ||= randomBytes(18).toString("base64url");
 // Screenshots start from the plain demo data, without the rows the tests need
 if (process.argv.some((a) => a.includes("screenshots"))) process.env.E2E_SHOTS = "1";
 

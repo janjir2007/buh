@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { call, dialog, get, loginAs, makeTournament, matchesOf, playRound, result, row, search, STAFF, win } from "./helpers";
+import { API, call, dialog, get, loginAs, makeTournament, matchesOf, playRound, result, row, search, STAFF, win } from "./helpers";
 
 test("result: one tap saves, undo names the pair, winner and round", async ({ page }) => {
   const t = await makeTournament(4, { live: true });
@@ -319,4 +319,32 @@ test("1024 wrestlers: 512 matches stay fast", async ({ page }) => {
   times.longestFreeze = Math.round(longest);
   expect(longest).toBeLessThan(200);
   console.log(`512 matches, ms: ${JSON.stringify(times)}`);
+});
+
+test('a wrestler taps "Би танхимд ирлээ" in the app: the staff see "Ирсэн", and it goes away on "Болих"', async ({ page }) => {
+  const app = async (method: string, path: string, body: unknown, token = "") => {
+    const res = await fetch(`${API}/api/app${path}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const data = await res.json();
+    expect(res.ok, `${method} ${path}: ${JSON.stringify(data)}`).toBe(true);
+    return data;
+  };
+  const { token, user } = await app("POST", "/auth/login", { phone: "88110000", password: process.env.E2E_DEMO_PASSWORD });
+  const t = await makeTournament(3, { close: false });
+  await call("POST", `/tournaments/${t.id}/entries`, { wrestlerIds: [user.wrestler.id] });
+  await call("POST", `/tournaments/${t.id}/close`);
+  const drawn = await call<{ drawKey: string }>("POST", `/tournaments/${t.id}/draw`);
+  await call("POST", `/tournaments/${t.id}/start`, { drawKey: drawn.drawKey });
+  const m = (await matchesOf(t.id)).find((x) => [x.red.id, x.blue!.id].includes(user.wrestler.id))!;
+  const name = m.red.id === user.wrestler.id ? m.red.name : m.blue!.name;
+
+  await loginAs(page, `/results?t=${t.id}`, STAFF);
+  await row(page, name).click();
+  await expect(win(page, name)).toBeVisible();
+  const fighter = page.locator(".fighter", { has: win(page, name) });
+  await expect(page.getByText("Ирсэн", { exact: true })).toHaveCount(0);
+  await app("POST", "/bukh/ready", { matchId: m.id }, token);
+  await expect(fighter.getByText("Ирсэн", { exact: true })).toBeVisible();
+  await expect(page.locator(".fighter").getByText("Ирсэн", { exact: true })).toHaveCount(1);
+  await app("DELETE", "/bukh/ready", { matchId: m.id }, token);
+  await expect(page.getByText("Ирсэн", { exact: true })).toHaveCount(0);
 });
