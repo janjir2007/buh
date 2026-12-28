@@ -24,6 +24,7 @@ class WrestlerCard {
 
 class MatchInfo {
   final int id, round;
+  final bool done;
   final WrestlerCard red;
   final WrestlerCard? blue;
   final int? winnerId;
@@ -32,6 +33,7 @@ class MatchInfo {
   MatchInfo(Json j)
     : id = _i(j['id']),
       round = _i(j['round']),
+      done = j['status'] == 'done',
       red = WrestlerCard(asJson(j['red'])),
       blue = WrestlerCard.orNull(j['blue']),
       winnerId = j['winnerId'] as int?,
@@ -59,20 +61,35 @@ class Tournament {
 
 /// Явагдаж буй (эсвэл өнөөдөр дууссан) тэмцээний тойм
 class LiveTournament extends Tournament {
-  final int remaining;
+  final int remaining, wrestlers, totalRounds;
 
   /// Хамгийн сүүлд гарсан даваа. Тэмцээн эхэлсэн ч оноолт нь гараагүй бол null.
   final int? shownRound;
+
+  /// Тэр давааны дууссан, нийт барилдаан
+  final int shownDone, shownTotal;
   final List<MatchInfo> live, next, lastResults;
   final WrestlerCard? finalWinner;
 
   LiveTournament(super.j)
     : remaining = _i(j['remaining']),
+      wrestlers = _i(j['wrestlers']),
+      totalRounds = _i(j['totalRounds']),
+      shownDone = _i(asJson(j['counts'])['done']),
+      shownTotal = _i(asJson(j['counts'])['total']),
       shownRound = asJson(j['counts'])['round'] as int?,
       live = asList(j['live'], MatchInfo.new),
       next = asList(j['next'], MatchInfo.new),
       lastResults = asList(j['lastResults'], MatchInfo.new),
       finalWinner = WrestlerCard.orNull(j['finalWinner']);
+}
+
+/// Нэг давааны бүх барилдаан: GET /tournaments/:id?round=N
+class RoundInfo {
+  final int round, total, done;
+  final List<MatchInfo> matches;
+  RoundInfo(Json j) : round = _i(j['round']), total = _i(j['total']), done = _i(j['done']), matches = asList(j['matches'], MatchInfo.new);
+  bool get complete => total > 0 && done == total;
 }
 
 class RankRow {
@@ -82,9 +99,13 @@ class RankRow {
 }
 
 class Champion {
+  final int tournamentId;
   final WrestlerCard wrestler;
   final String tournament;
-  Champion(Json j) : wrestler = WrestlerCard(asJson(j['wrestler'])), tournament = _s(asJson(j['tournament'])['name']);
+  Champion(Json j)
+    : tournamentId = _i(asJson(j['tournament'])['id']),
+      wrestler = WrestlerCard(asJson(j['wrestler'])),
+      tournament = _s(asJson(j['tournament'])['name']);
 }
 
 class HomeData {

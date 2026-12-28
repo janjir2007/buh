@@ -100,6 +100,15 @@ class AppState extends ChangeNotifier {
     showMessage('Нэвтрэлтийн хугацаа дууссан. Дахин нэвтэрнэ үү.');
   }
 
+  /// Барилдаан таб: Одоо эсвэл Дүн
+  bool showResults = false;
+
+  void goMatches({required bool results}) {
+    tab = matchesTab;
+    showResults = results;
+    notifyListeners();
+  }
+
   void goTab(int index) {
     if (tab == index) return;
     tab = index;

@@ -6,14 +6,15 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'icons.dart';
+import 'photo_ring.dart';
 
 /// Бөхийг эхлээд зургаар нь таниулна. Зураггүй, ачаалагдаагүй бол саарал дүрс.
 class Avatar extends StatelessWidget {
   final WrestlerCard? wrestler;
-  final double size;
+  final double size, ringWidth;
   final Color? ring;
   final bool faded;
-  const Avatar(this.wrestler, {super.key, required this.size, this.ring, this.faded = false});
+  const Avatar(this.wrestler, {super.key, required this.size, this.ring, this.ringWidth = 3, this.faded = false});
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +50,7 @@ class Avatar extends StatelessWidget {
         ),
       );
     }
-    return Container(
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(ring == null ? 0 : 3),
-      decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
-      child: ClipOval(child: image),
-    );
+    return PhotoRing(size: size, color: ring, width: ringWidth, child: image);
   }
 }
 
@@ -159,6 +154,56 @@ class OneLine extends StatelessWidget {
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
     child: Text(text, maxLines: 1, softWrap: false, style: style),
+  );
+}
+
+/// Хоёр хэсгийн сэлгүүр: Одоо/Дүн (хөх толгой дээр), Амжилт/Намтар
+class Segmented extends StatelessWidget {
+  final List<String> labels;
+  final int index;
+  final void Function(int) onTap;
+  final bool onBlue;
+  const Segmented({super.key, required this.labels, required this.index, required this.onTap, this.onBlue = false});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(color: onBlue ? C.darkBlue : C.soft, borderRadius: BorderRadius.circular(15)),
+    child: Row(
+      children: [
+        for (final (i, label) in labels.indexed) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: Semantics(
+              selected: i == index,
+              child: Tap(
+                onTap: () => onTap(i),
+                radius: 11,
+                color: i == index ? Colors.white : Colors.transparent,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Center(
+                    child: OneLine(
+                      label,
+                      style: ts(
+                        16,
+                        weight: w700,
+                        color: i == index
+                            ? C.blue
+                            : onBlue
+                            ? Colors.white
+                            : C.ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
   );
 }
 
@@ -307,6 +352,32 @@ class StaleLine extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Хоосон үед, эсвэл хараахан болоогүйг хэлэх хайрцаг
+class NoteBox extends StatelessWidget {
+  final String title;
+  final String? text;
+  final Color color;
+  const NoteBox(this.title, {super.key, this.text, this.color = C.paleGold});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: ts(17, weight: w700)),
+        if (text != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(text!, style: ts(16)),
+          ),
+      ],
+    ),
+  );
 }
 
 class DemoNote extends StatelessWidget {

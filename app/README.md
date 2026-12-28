@@ -57,11 +57,12 @@ flutter analyze
 flutter test
 ```
 
-Нүүрний бүх төлвийн зураг (390x844, 360x640), дизайнтай зэрэгцүүлсэн `compare-*.png` → `screenshots/` (git-д орохгүй). `admin/`-д `npm install`, `npx playwright install chromium` хийсэн, `reference/` байх ёстой. Өөрийн `buh_test_e2e_10` сан, 4411, 3471 порт дээр ажиллана, `buh`-д хүрэхгүй:
+Дэлгэц бүрийн төлвүүдийн зураг (390x844, 360x640), дизайнтай зэрэгцүүлсэн `compare-*.png` → `screenshots/` (git-д орохгүй). `admin/`-д `npm install`, `npx playwright install chromium` хийсэн, `reference/` байх ёстой. Хэсэг бүр өөрийн `buh_test_e2e_1N` сантай, `buh`-д хүрэхгүй:
 
 ```
 flutter build web --debug --no-web-resources-cdn --dart-define=API_URL=http://localhost:4411
-node tool/screenshots.cjs
+node tool/screenshots.cjs            # бүгд
+node tool/screenshots.cjs matches    # нэг хэсэг
 ```
 
 ## Бүтэц

@@ -1,20 +1,44 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models.dart';
+import '../poller.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/icons.dart';
 import '../widgets/ui.dart';
 import 'fan/home_screen.dart';
+import 'fan/matches_screen.dart';
 
 const _tabs = [(Ic.home, 'Нүүр'), (Ic.play, 'Барилдаан'), (Ic.person, 'Бөхчүүд'), (Ic.podium, 'Чансаа')];
 
-class Shell extends StatelessWidget {
+class Shell extends StatefulWidget {
   const Shell({super.key});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  // Нүүр, Барилдаан хоёр нэг тоймыг хэрэглэнэ: таб солиход дэлгэц хоосрохгүй, давхар ачаалахгүй.
+  // Амьд тэмцээн 5 секунд тутам; тэмцээнгүй үед зөвхөн эхэлснийг нь мэдэхэд хангалттай.
+  late final _home = Poller<HomeData>(
+    AppScope.read(context).loadHome,
+    every: (d) => d != null && (d.live == null || d.live!.status == 'finished') ? const Duration(seconds: 30) : const Duration(seconds: 5),
+  );
+
+  @override
+  void dispose() {
+    _home.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final front = ModalRoute.isCurrentOf(context) ?? true;
+    final matches = state.tab == AppState.matchesTab;
+    _home.visible = front && (matches || state.tab == AppState.homeTab);
     return PopScope(
       // Android-ийн буцах товч: эхлээд Нүүр рүү
       canPop: state.tab == AppState.homeTab,
@@ -22,17 +46,15 @@ class Shell extends StatelessWidget {
         if (!popped) state.goTab(AppState.homeTab);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: darkIcons,
+        value: matches ? lightIcons : darkIcons,
         child: Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: IndexedStack(
-              index: state.tab,
-              children: [
-                HomeScreen(active: state.tab == AppState.homeTab),
-                for (final (_, label) in _tabs.skip(1)) SoonView(label),
-              ],
-            ),
+          body: IndexedStack(
+            index: state.tab,
+            children: [
+              SafeArea(bottom: false, child: HomeScreen(_home)),
+              MatchesScreen(_home, active: front && matches),
+              for (final (_, label) in _tabs.skip(2)) SoonView(label),
+            ],
           ),
           bottomNavigationBar: _NavBar(tab: state.tab, onTap: state.goTab),
         ),

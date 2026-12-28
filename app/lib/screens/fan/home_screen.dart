@@ -14,63 +14,34 @@ import '../../widgets/ui.dart';
 import '../login_screen.dart';
 
 /// Нүүр. Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
-class HomeScreen extends StatefulWidget {
-  final bool active;
-  const HomeScreen({super.key, required this.active});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  // Амьд тэмцээн 5 секунд тутам; тэмцээнгүй үед зөвхөн эхэлснийг нь мэдэхэд хангалттай
-  late final _poller = Poller<HomeData>(
-    AppScope.read(context).loadHome,
-    every: (d) => d != null && (d.live == null || d.live!.status == 'finished') ? const Duration(seconds: 30) : const Duration(seconds: 5),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _poller.visible = widget.active;
-  }
-
-  @override
-  void didUpdateWidget(HomeScreen old) {
-    super.didUpdateWidget(old);
-    _poller.visible = widget.active;
-  }
-
-  @override
-  void dispose() {
-    _poller.dispose();
-    super.dispose();
-  }
+class HomeScreen extends StatelessWidget {
+  final Poller<HomeData> home;
+  const HomeScreen(this.home, {super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _poller,
+    listenable: home,
     builder: (context, _) {
-      final data = _poller.data;
+      final data = home.data;
       if (data == null) {
-        final error = _poller.error;
+        final error = home.error;
         return Column(
           children: [
             const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 0), child: _Header()),
             Expanded(
-              child: error == null ? const LoadingView() : ErrorView(error: error, onRetry: _poller.refresh),
+              child: error == null ? const LoadingView() : ErrorView(error: error, onRetry: home.refresh),
             ),
           ],
         );
       }
       return RefreshIndicator(
-        onRefresh: _poller.refresh,
+        onRefresh: home.refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             const _Header(),
-            StaleLine(_poller.error),
+            StaleLine(home.error),
             if (data.live != null) ..._live(context, data, data.live!) else ..._quiet(context, data),
           ],
         ),
@@ -87,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const _RulesButton(color: C.paleGold),
       if (t.lastResults.isNotEmpty) ...[
         const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
-        SectionHead('Сүүлийн дүн', link: 'Бүх дүн', onLink: () => state.goTab(AppState.matchesTab)),
+        SectionHead('Сүүлийн дүн', link: 'Бүх дүн', onLink: () => state.goMatches(results: true)),
         for (final m in t.lastResults) Padding(padding: const EdgeInsets.only(top: 10), child: ResultCard(m)),
       ],
       if (mine.isNotEmpty) ...[const SizedBox(height: 18), const SectionHead('Миний дагадаг бөх'), for (final f in mine) _FollowedRow(f)],
@@ -123,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _NextCard(data.upcoming.firstOrNull),
       if (champion != null) ...[
         const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
-        SectionHead('Сүүлийн түрүү бөх', link: 'Бүх дүн', onLink: () => state.goTab(AppState.matchesTab)),
+        SectionHead('Сүүлийн түрүү бөх', link: 'Бүх дүн', onLink: () => state.goMatches(results: true)),
         Tap(
           onTap: () => state.goTab(AppState.wrestlersTab),
           color: C.paleGold,

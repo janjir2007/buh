@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../labels.dart';
 import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
+import 'blue_card.dart';
 import 'icons.dart';
 import 'ui.dart';
 
@@ -19,9 +23,7 @@ class LiveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final winner = t.finalWinner;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(22)),
+    return BlueCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -50,9 +52,9 @@ class LiveCard extends StatelessWidget {
           if (winner == null && t.remaining > 0) Text('${t.remaining} бөх үлдсэн', style: ts(15, color: C.onBlue)),
           const SizedBox(height: 14),
           if (winner != null)
-            _champion(winner)
+            ChampionView(winner)
           else if (t.live.isNotEmpty) ...[
-            _pair(_pick(t.live), 'барилдаж\nбайна'),
+            PairView(_pick(t.live), middle: const PairWord('барилдаж\nбайна')),
             if (t.live.length > 1) _note('Өөр ${t.live.length - 1} барилдаан болж байна'),
           ] else if (t.next.isNotEmpty) ...[
             Text(
@@ -61,11 +63,11 @@ class LiveCard extends StatelessWidget {
               style: ts(17, weight: w700, color: C.gold),
             ),
             const SizedBox(height: 10),
-            _pair(_pick(t.next), 'эсрэг'),
+            PairView(_pick(t.next), middle: const PairWord('эсрэг')),
           ] else
-            _waiting(),
+            WaitingBox(t.shownRound),
           const SizedBox(height: 14),
-          BigButton('Тэмцээний явцыг харах', onTap: () => AppScope.read(context).goTab(AppState.matchesTab)),
+          BigButton('Тэмцээний явцыг харах', onTap: () => AppScope.read(context).goMatches(results: false)),
         ],
       ),
     );
@@ -79,22 +81,27 @@ class LiveCard extends StatelessWidget {
       style: ts(15, color: C.onBlue),
     ),
   );
+}
 
-  Widget _pair(MatchInfo m, String middle) => Row(
+/// Хоёр бөх зэрэгцэж, дунд нь [middle] (хөх дэвсгэр дээр)
+class PairView extends StatelessWidget {
+  final MatchInfo m;
+  final Widget middle;
+  final double size;
+  const PairView(this.m, {super.key, required this.middle, this.size = 76});
+
+  @override
+  Widget build(BuildContext context) => Row(
     children: [
       Expanded(child: _side(m.red)),
-      Text(
-        middle,
-        textAlign: TextAlign.center,
-        style: ts(15, weight: w600, color: Colors.white, height: 1.25),
-      ),
+      middle,
       Expanded(child: m.blue == null ? const SizedBox.shrink() : _side(m.blue!)),
     ],
   );
 
   Widget _side(WrestlerCard w) => Column(
     children: [
-      Avatar(w, size: 76, ring: Colors.white),
+      Avatar(w, size: size, ring: Colors.white),
       const SizedBox(height: 8),
       OneLine(
         w.name,
@@ -103,30 +110,57 @@ class LiveCard extends StatelessWidget {
       OneLine(w.aimag, style: ts(15, color: C.onBlue)),
     ],
   );
+}
 
-  Widget _waiting() => Container(
+class PairWord extends StatelessWidget {
+  final String text;
+  const PairWord(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: ts(15, weight: w600, color: Colors.white, height: 1.25),
+  );
+}
+
+/// Даваа дууссан, дараагийн оноолтыг ажилтан батлаагүй. round null: 1-р давааны оноолт ч гараагүй.
+class WaitingBox extends StatelessWidget {
+  final int? round;
+  const WaitingBox(this.round, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 22),
     decoration: BoxDecoration(color: C.darkBlue, borderRadius: BorderRadius.circular(16)),
     child: Column(
       children: [
-        if (t.shownRound != null) ...[
+        if (round != null) ...[
           Text(
-            '${t.shownRound}-р даваа дууслаа.',
+            '$round-р даваа дууслаа.',
             textAlign: TextAlign.center,
             style: ts(21, weight: w700, color: Colors.white, height: 1.25),
           ),
           const SizedBox(height: 4),
         ],
         Text(
-          t.shownRound != null ? 'Дараагийн оноолт удахгүй гарна' : 'Оноолт удахгүй гарна',
+          round != null ? 'Дараагийн оноолт удахгүй гарна' : 'Оноолт удахгүй гарна',
           textAlign: TextAlign.center,
           style: ts(16, color: C.onBlue),
         ),
       ],
     ),
   );
+}
 
-  Widget _champion(WrestlerCard w) => Column(
+/// Түрүү бөх (хөх дэвсгэр дээр)
+class ChampionView extends StatelessWidget {
+  final WrestlerCard w;
+  const ChampionView(this.w, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
     children: [
       Avatar(w, size: 104, ring: C.gold),
       const SizedBox(height: 8),
@@ -141,6 +175,58 @@ class LiveCard extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// Ажиллаж буй барилдааны цаг. Серверийн цагаас тоолно, секунд тутам.
+class MatchClock extends StatefulWidget {
+  final DateTime? startedAt;
+  final bool onBlue;
+  const MatchClock(this.startedAt, {super.key, this.onBlue = true});
+
+  @override
+  State<MatchClock> createState() => _MatchClockState();
+}
+
+class _MatchClockState extends State<MatchClock> {
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Харагдахгүй таб дээр цохилохгүй
+    _timer?.cancel();
+    if (TickerMode.valuesOf(context).enabled) _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.startedAt == null) return const PairWord('барилдаж\nбайна');
+    final d = AppScope.read(context).clock.since(widget.startedAt);
+    final big = widget.onBlue;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 62, maxWidth: 104),
+      child: Column(
+        children: [
+          OneLine(
+            clockText(d),
+            style: ts(
+              big ? 28 : 20,
+              weight: w800,
+              color: big ? Colors.white : C.ink,
+              height: 1.1,
+            ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+          OneLine(d.inHours > 0 ? 'цаг' : 'минут', style: ts(14, color: big ? C.onBlue : C.mute)),
+        ],
+      ),
+    );
+  }
 }
 
 /// Дууссан барилдаан: ялсан нь үргэлж зүүн талд
@@ -202,5 +288,69 @@ class ResultCard extends StatelessWidget {
         style: ts(16, weight: won ? w700 : FontWeight.w400, color: won ? C.ink : C.mute, height: 1.25),
       ),
     ],
+  );
+}
+
+/// Барилдаагүй хос: дараагийнх (алтлаг), эсвэл зэрэг болж буй (цэнхэр, цагтай)
+class PairCard extends StatelessWidget {
+  final MatchInfo m;
+  final Widget? middle;
+  final Color color;
+  const PairCard(this.m, {super.key, this.middle, this.color = C.paleGold});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+    child: Row(
+      children: [
+        Expanded(child: _side(m.red)),
+        middle ??
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 62),
+              child: Text(
+                'эсрэг',
+                textAlign: TextAlign.center,
+                style: ts(15, color: C.mute),
+              ),
+            ),
+        Expanded(child: _side(m.blue)),
+      ],
+    ),
+  );
+
+  Widget _side(WrestlerCard? w) => Column(
+    children: [
+      Avatar(w, size: 68),
+      const SizedBox(height: 7),
+      OneLine(w?.name ?? '', style: ts(16, weight: w700, height: 1.25)),
+    ],
+  );
+}
+
+/// 1-р давааг өрсөлдөгчгүй, чөлөөтэй давсан бөх
+class ByeCard extends StatelessWidget {
+  final WrestlerCard w;
+  const ByeCard(this.w, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
+    child: Row(
+      children: [
+        Avatar(w, size: 52, ring: C.blue),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(w.name, style: ts(16, weight: w700, height: 1.25)),
+              Text('Чөлөөтэй давсан', style: ts(15, color: C.mute)),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
