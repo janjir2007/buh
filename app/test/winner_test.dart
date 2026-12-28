@@ -286,11 +286,16 @@ void main() {
       fol(monhon, [], state: 'out'),
     ];
     await next(tester);
+    // Дараагийн хариу удаан: хаасны дараа түүнийг хүлээхгүйгээр зөв байх ёстой
+    final slow = Completer<void>();
+    f.api.on('GET /me/follows', (_) async {
+      await slow.future;
+      return f.list;
+    });
     await tester.tap(find.bySemanticsLabel('Хаах'));
-    for (var i = 0; i < 3; i++) {
-      await tester.pump();
-      expect(winner('Э.Мөнгөнхүү'), findsNothing, reason: 'агшин зуур ч гарахгүй');
-    }
+    await tester.pumpAndSettle();
+    expect(shown, findsNothing);
+    slow.complete();
     await tester.pumpAndSettle();
     expect(shown, findsNothing);
     f.list = [
