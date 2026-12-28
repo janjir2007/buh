@@ -13,6 +13,7 @@ import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import '../fan/ranking_screen.dart';
 import 'page.dart';
+import 'title_screen.dart';
 
 /// Миний амжилт (WrRecord): чансаа, энэ жил, авсан оноо, цол
 class RecordScreen extends StatefulWidget {
@@ -105,6 +106,14 @@ class _RecordScreenState extends State<RecordScreen> {
         ),
       for (final (i, t) in r.titles.indexed) _TitleLine(t.year, t.title, top: i == 0),
       if (r.titles.isEmpty && r.requests.isEmpty) Text('Одоогоор бүртгэлтэй цол алга.', style: ts(17, color: C.mute)),
+      const SizedBox(height: 18),
+      BigButton(
+        'Шинэ цол мэдүүлэх',
+        color: C.paleBlue,
+        textColor: C.blue,
+        height: 56,
+        onTap: () => unawaited(TitleScreen.open(context, r.currentYear)),
+      ),
     ];
   }
 

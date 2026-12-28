@@ -1,6 +1,7 @@
 // Бүх төлвийг жинхэнэ backend, вэб build дээр зурна: app/screenshots/<хэмжээ>-<нэр>.png (git-д орохгүй).
 // Эхлээд: flutter build web --debug --no-web-resources-cdn --dart-define=API_URL=http://localhost:4411
 // Дараа нь: node tool/screenshots.cjs [home matches …] (өгөхгүй бол бүгд). Playwright-ийг ../admin-аас авна; buh санд хүрэхгүй.
+const path = require("path");
 const { run } = require("./shots.cjs");
 
 const PARTS = {
@@ -458,7 +459,7 @@ const PARTS = {
     await shot("104-bukh-removed");
   }],
   // Апп → жинхэнэ админ хуудас → апп: хүсэлт бүр татгалзсан, зөвшөөрсөн. Үйлдлийг 390 дээр хийж, 360 нь мөн харна.
-  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, compare }) => {
+  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, each, compare }) => {
     const me = pages[0].page, name = "Ж.Хасбаатар";
     const press = async (text, exact) => { await button(me, text, exact).click(); await wait(500); };
     // Табаас гараад буцахад шууд шинэчилнэ
@@ -557,6 +558,63 @@ const PARTS = {
     await wait(900);
     await shot("121-record-ranking");
     await tap("Буцах");
+
+    // ---- Цол мэдүүлэх, зурагтай ----
+    await tap("Шинэ цол мэдүүлэх");
+    await see("Аль наадам");
+    await wait(400);
+    await shot("122-title");
+    await compare("122-title", 5, 0);
+    const file = path.join(__dirname, "..", "..", "admin", "public", "steppe.jpg");
+    const attach = async () => {
+      const chooser = me.waitForEvent("filechooser");
+      await button(me, /Үнэмлэх эсвэл гэрчилгээ/).click();
+      await (await chooser).setFiles(file);
+      await see("Зураг хавсаргасан", 12_000, me);
+    };
+    const fill = async () => {
+      await press(/Цолоо сонгоно уу/);
+      await press("Улсын начин");
+      await type("Аль наадам", "Улсын наадам 2026", me);
+      await attach();
+    };
+    await fill();
+    // Интернэт тасарсан: бичсэн нь, зураг нь үлдэнэ
+    await me.context().setOffline(true);
+    await press("Холбоонд илгээх");
+    await wait(1500);
+    await see("Зураг хавсаргасан", 12_000, me);
+    await shot("123-title-offline", { rest: true });
+    await me.context().setOffline(false);
+    await press("Холбоонд илгээх");
+    await see("Илгээлээ", 20_000, me);
+    await shot("124-title-sent");
+    await press("Ойлголоо");
+    await see("Хянагдаж байна", 12_000, me);
+    await button(pages[1].page, "Буцах").click();
+    await wait(900);
+    await shot("125-record-pending", { rest: true });
+    // Ажилтан гэрчилгээг нь харж чадна
+    await staff.goto(`${STAFF}/requests?tab=titles`);
+    await staff.locator(".list li", { hasText: name }).getByRole("button", { name: "Гэрчилгээ" }).click();
+    const image = staff.getByRole("img", { name: "Гэрчилгээний зураг" });
+    await image.waitFor();
+    await staff.waitForFunction((i) => i.naturalWidth > 0, await image.elementHandle());
+    await decide("titles", false, "Гэрчилгээний зураг бүдэг байна");
+    await see("Гэрчилгээний зураг бүдэг байна", 35_000);
+    if ((await open()).title.name === "Улсын начин") throw new Error("Татгалзсан цол нийтлэгдсэн");
+    await shot("126-record-rejected", { rest: true });
+    await press("Шинэ цол мэдүүлэх");
+    await wait(700);
+    await fill();
+    await press("Холбоонд илгээх");
+    await see("Илгээлээ", 20_000, me);
+    await press("Ойлголоо");
+    await decide("titles", true);
+    await each(({ page }) => page.waitForFunction(() => !/Татгалзсан|Хянагдаж/.test(document.querySelector("flt-semantics-host").innerText), null, { timeout: 35_000 }));
+    await see("Улсын начин");
+    if ((await open()).title.name !== "Улсын начин") throw new Error("Зөвшөөрсөн цол нийтлэгдсэнгүй");
+    await shot("127-record-approved", { rest: true });
   }, { staff: true }],
 };
 
