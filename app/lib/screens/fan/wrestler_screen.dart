@@ -47,11 +47,13 @@ class _WrestlerScreenState extends State<WrestlerScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: lightIcons,
       child: Scaffold(
+        // Бөхийн хэсгээс нээсэн бол цэс нь бөхийнх хэвээр
         bottomNavigationBar: NavBar(
-          tab: AppState.wrestlersTab,
+          tab: state.bukh ? null : AppState.wrestlersTab,
+          tabs: state.bukh ? bukhTabs : fanTabs,
           onTap: (i) {
             Navigator.of(context).popUntil((r) => r.isFirst);
-            state.goTab(i);
+            state.bukh ? state.goBukhTab(i) : state.goTab(i);
           },
         ),
         body: ListenableBuilder(

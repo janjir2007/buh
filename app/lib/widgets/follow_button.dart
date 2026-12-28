@@ -47,30 +47,28 @@ class _FollowButtonState extends State<FollowButton> {
       (false, false) => (Colors.white, C.blue),
     };
     final text = !on ? 'Дагах' : (red ? 'Дагаж байна' : 'Дагасан');
-    return Semantics(
+    return Tap(
       toggled: on,
-      child: Tap(
-        onTap: () => _toggle(!on),
-        radius: 12,
-        color: back,
-        label: '${widget.wrestler.name} дагах',
-        child: ExcludeSemantics(
-          child: Container(
-            constraints: BoxConstraints(minHeight: 48, minWidth: red ? 0 : 88),
-            padding: EdgeInsets.symmetric(horizontal: red ? 18 : 12),
-            decoration: red
-                ? null
-                : BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: C.blue, width: 1.5),
-                  ),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                text,
-                style: ts(red ? 16 : 15, weight: red ? w700 : w600, color: front),
-              ),
+      onTap: () => _toggle(!on),
+      radius: 12,
+      color: back,
+      label: '${widget.wrestler.name} дагах',
+      child: ExcludeSemantics(
+        child: Container(
+          constraints: BoxConstraints(minHeight: 48, minWidth: red ? 0 : 88),
+          padding: EdgeInsets.symmetric(horizontal: red ? 18 : 12),
+          decoration: red
+              ? null
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: C.blue, width: 1.5),
+                ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              text,
+              style: ts(red ? 16 : 15, weight: red ? w700 : w600, color: front),
             ),
           ),
         ),

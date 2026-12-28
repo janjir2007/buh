@@ -203,20 +203,18 @@ class _RankingScreenState extends State<RankingScreen> {
               for (final (i, (label, _)) in _tabs.indexed) ...[
                 if (i > 0) const SizedBox(width: 6),
                 Expanded(
-                  child: Semantics(
+                  child: Tap(
                     selected: i == _tab,
-                    child: Tap(
-                      onTap: () => _pick(i),
-                      radius: 12,
-                      color: i == _tab ? Colors.white : C.darkBlue,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Center(
-                          child: OneLine(
-                            label,
-                            style: ts(16, weight: w600, color: i == _tab ? C.blue : Colors.white),
-                          ),
+                    onTap: () => _pick(i),
+                    radius: 12,
+                    color: i == _tab ? Colors.white : C.darkBlue,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Center(
+                        child: OneLine(
+                          label,
+                          style: ts(16, weight: w600, color: i == _tab ? C.blue : Colors.white),
                         ),
                       ),
                     ),
@@ -357,52 +355,50 @@ class _RowState extends State<_Row> with AutomaticKeepAliveClientMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
+          Tap(
             expanded: open,
-            child: Tap(
-              onTap: widget.onTap,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 76),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: MediaQuery.textScalerOf(context).scale(28),
-                      child: OneLine('${widget.row.rank}', style: ts(19, weight: w700)),
+            onTap: widget.onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 76),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: MediaQuery.textScalerOf(context).scale(28),
+                    child: OneLine('${widget.row.rank}', style: ts(19, weight: w700)),
+                  ),
+                  const SizedBox(width: 12),
+                  Avatar(w, size: 52),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        OneLine(
+                          w.name,
+                          align: Alignment.centerLeft,
+                          style: ts(17, weight: w700, height: 1.3),
+                        ),
+                        OneLine(
+                          w.title,
+                          align: Alignment.centerLeft,
+                          style: ts(15, color: C.mute),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Avatar(w, size: 52),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          OneLine(
-                            w.name,
-                            align: Alignment.centerLeft,
-                            style: ts(17, weight: w700, height: 1.3),
-                          ),
-                          OneLine(
-                            w.title,
-                            align: Alignment.centerLeft,
-                            style: ts(15, color: C.mute),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      '${widget.row.total}',
-                      style: ts(19, weight: w700).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                    ),
-                    const SizedBox(width: 12),
-                    AnimatedRotation(
-                      turns: open ? 0.5 : 0,
-                      duration: time,
-                      child: const AppIcon(Ic.down, size: 20, color: C.mute),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${widget.row.total}',
+                    style: ts(19, weight: w700).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                  const SizedBox(width: 12),
+                  AnimatedRotation(
+                    turns: open ? 0.5 : 0,
+                    duration: time,
+                    child: const AppIcon(Ic.down, size: 20, color: C.mute),
+                  ),
+                ],
               ),
             ),
           ),

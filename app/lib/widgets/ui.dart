@@ -85,12 +85,29 @@ class Tap extends StatelessWidget {
   final Color color;
   final double radius;
   final String? label;
-  const Tap({super.key, required this.onTap, required this.child, this.color = Colors.transparent, this.radius = 0, this.label});
+
+  /// Дэлгэц уншигчид. Гаднаас Semantics-ээр бүү ороо: төлөв нь товчноосоо салж уншигдана.
+  final bool? toggled, selected, expanded;
+  const Tap({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.color = Colors.transparent,
+    this.radius = 0,
+    this.label,
+    this.toggled,
+    this.selected,
+    this.expanded,
+  });
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true, // хажуугийн бичигтэй нийлж уншигдахгүй
     button: true,
     enabled: onTap != null,
+    toggled: toggled,
+    selected: selected,
+    expanded: expanded,
     label: label,
     child: Material(
       color: color,
@@ -146,23 +163,21 @@ class BigButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
+    return Tap(
       toggled: toggled,
-      child: Tap(
-        onTap: busy ? null : onTap,
-        color: color,
-        radius: 14,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: height, minWidth: double.infinity),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Center(
-              heightFactor: 1,
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                style: ts(18, weight: w700, color: textColor, height: 1.3),
-              ),
+      onTap: busy ? null : onTap,
+      color: color,
+      radius: 14,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: height, minWidth: double.infinity),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Center(
+            heightFactor: 1,
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: ts(18, weight: w700, color: textColor, height: 1.3),
             ),
           ),
         ),
@@ -203,27 +218,25 @@ class Segmented extends StatelessWidget {
         for (final (i, label) in labels.indexed) ...[
           if (i > 0) const SizedBox(width: 4),
           Expanded(
-            child: Semantics(
+            child: Tap(
               selected: i == index,
-              child: Tap(
-                onTap: () => onTap(i),
-                radius: 11,
-                color: i == index ? Colors.white : Colors.transparent,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Center(
-                    child: OneLine(
-                      label,
-                      style: ts(
-                        16,
-                        weight: w700,
-                        color: i == index
-                            ? C.blue
-                            : onBlue
-                            ? Colors.white
-                            : C.ink,
-                      ),
+              onTap: () => onTap(i),
+              radius: 11,
+              color: i == index ? Colors.white : Colors.transparent,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Center(
+                  child: OneLine(
+                    label,
+                    style: ts(
+                      16,
+                      weight: w700,
+                      color: i == index
+                          ? C.blue
+                          : onBlue
+                          ? Colors.white
+                          : C.ink,
                     ),
                   ),
                 ),

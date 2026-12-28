@@ -360,6 +360,100 @@ const PARTS = {
     await gone();
     await shot("82-winner-to-results");
   }],
+  // Бөхийн нүүр: 4 төлөв, "Ирлээ" админд хүртэл, интернэтгүй, эрх хаагдах
+  bukh: [17, async ({ admin, home, open, tap, shot, each, wait, login, block, hang, unblock, offline, reply, quiet, compare }) => {
+    const see = (text, ms = 12_000) => each(({ page, width }) => page.waitForFunction((t) => {
+      const root = document.querySelector("flt-semantics-host");
+      return [root?.innerText, ...[...root?.querySelectorAll("[aria-label]") ?? []].map((e) => e.getAttribute("aria-label"))].join(" ").includes(t);
+    }, text, { timeout: ms })
+      .catch(async () => { throw new Error(`${width}: "${text}" гарсангүй: ${(await page.locator("flt-semantics-host").innerText()).slice(0, 400)}`); }));
+    const { live } = await home();
+    const mine = live.next[0];
+    const me = mine.red.name === "Ж.Хасбаатар" ? mine.red : mine.blue;
+    const readyAt = async () => {
+      const t = await admin("GET", `/tournaments/${live.id}?round=current`);
+      const m = t.rounds[0].matches.find((x) => x.id === mine.id);
+      return m.red.id === me.id ? m.redReadyAt : m.blueReadyAt;
+    };
+    await login("88110000");
+    await wait(1500);
+    await shot("90-bukh-match", { rest: true });
+    await compare("90-bukh-match", 4, 0);
+
+    // Хариу ирэхгүй байхад илгээсэн гэж харуулахгүй
+    await hang();
+    await tap("Би танхимд ирлээ");
+    await shot("91-bukh-sending");
+    if (await readyAt()) throw new Error("Ирээгүй байхад Ирсэн");
+    await open(); // саатуулсан хүсэлт хуудастай хамт алга болно
+    await unblock();
+    await see("Дараагийнх нь та", 20_000);
+    await offline(true);
+    await wait(300);
+    await tap("Би танхимд ирлээ");
+    await see("тодорхойгүй");
+    await shot("92-bukh-offline");
+    await offline(false);
+    await open();
+    await tap("Би танхимд ирлээ");
+    await see("Таныг бэлэн гэж мэдлээ");
+    await shot("93-bukh-arrived");
+    if (!await readyAt()) throw new Error("Админд Ирсэн гарсангүй");
+    await tap("Болих");
+    await see("Би танхимд ирлээ");
+    if (await readyAt()) throw new Error("Болих админд хүрсэнгүй");
+
+    await block();
+    await open();
+    await shot("94-bukh-open-no-internet");
+    await unblock();
+    await tap("Дахин оролдох");
+    await see("Дараагийнх нь та");
+
+    await admin("POST", `/matches/${mine.id}/result`, { winnerId: me.id });
+    await see("Та яллаа!");
+    await shot("95-bukh-won", { rest: true });
+    await compare("95-bukh-won", 5, 2);
+    await tap("Тэмцээний явцыг харах");
+    await wait(900);
+    await shot("96-bukh-live");
+    await tap("Буцах");
+
+    await admin("POST", `/matches/${live.live[0].id}/result`, { winnerId: live.live[0].red.id });
+    let t = await admin("GET", `/tournaments/${live.id}?round=current`);
+    await admin("POST", `/tournaments/${live.id}/confirm-round`, { round: t.currentRound, drawKey: t.drawKey });
+    await see("Би танхимд ирлээ");
+    t = await admin("GET", `/tournaments/${live.id}?round=current`);
+    const next = t.rounds[0].matches.find((m) => m.red.id === me.id || m.blue?.id === me.id);
+    await shot("97-bukh-round-5");
+    await admin("POST", `/matches/${next.id}/result`, { winnerId: next.red.id === me.id ? next.blue.id : next.red.id });
+    await see("Өнөөдөр 4 давлаа");
+    await shot("98-bukh-out", { rest: true });
+
+    await quiet(live.id);
+    await open();
+    await wait(600);
+    await shot("99-bukh-home", { rest: true });
+    await compare("99-bukh-home", 5, 3);
+    await tap("Бүртгүүлэх");
+    await wait(900);
+    await shot("100-bukh-entry");
+    // Дэвсгэргүй зураггүй, нэг ч даваагүй
+    await reply("/bukh/home", { wrestler: { ...me, cutout: null }, state: "out", round: 1, beatenToday: [], tournament: live });
+    await open();
+    await wait(600);
+    await shot("101-bukh-out-none");
+    await reply("/bukh/home", { wrestler: { ...me, cutout: null }, state: "match_day", round: 1, beatenToday: [], tournament: live, ahead: 3, now: [], readyAt: null, match: { id: 1, status: "pending", opponent: mine.blue } });
+    await open();
+    await wait(600);
+    await shot("102-bukh-no-cutout");
+    await tap("Би");
+    await shot("103-bukh-me");
+
+    await admin("DELETE", `/wrestlers/${me.id}/user`);
+    await see("Таны бөхийн эрх хаагдсан байна", 35_000);
+    await shot("104-bukh-removed");
+  }],
 };
 
 (async () => {

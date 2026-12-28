@@ -245,3 +245,83 @@ class Naadam {
   final String? title;
   Naadam(Json j) : year = _i(j['year']), rounds = _i(j['rounds']), title = asJson(j['title'])['name'] as String?;
 }
+
+/// Бөхийн өөрийнх нь нүүр: GET /bukh/home
+class BukhHome {
+  /// normal | match_day | won | out
+  final String state;
+  final WrestlerCard wrestler;
+  final String? cutout;
+  final List<({int round, WrestlerCard opponent, bool won})> beatenToday, recent;
+
+  // Тэмцээний өдөр
+  final String tournament;
+  final int round, ahead;
+  final int? matchId, nextRound;
+  final bool fighting, ready, champion;
+  final WrestlerCard? opponent, beaten;
+  final String? opponentCutout;
+  final List<MatchInfo> now;
+
+  // Энгийн өдөр
+  final int currentYear, rankYear, seasonYear, wins, losses;
+  final int? rank;
+  final NextTournament? next;
+  final NextTitle? nextTitle;
+
+  bool get playing => state == 'match_day' || state == 'won';
+
+  BukhHome(Json j)
+    : state = _s(j['state']),
+      wrestler = WrestlerCard(asJson(j['wrestler'])),
+      cutout = asJson(j['wrestler'])['cutout'] as String?,
+      beatenToday = asList(j['beatenToday'], _bout).reversed.toList(),
+      recent = asList(j['recent'], _bout),
+      tournament = _s(asJson(j['tournament'])['name']),
+      round = _i(j['round']),
+      ahead = _i(j['ahead']),
+      matchId = asJson(j['match'])['id'] as int?,
+      nextRound = j['nextRound'] as int?,
+      fighting = asJson(j['match'])['status'] == 'live',
+      ready = j['readyAt'] != null,
+      champion = j['champion'] == true,
+      opponent = WrestlerCard.orNull(asJson(j['match'])['opponent']),
+      opponentCutout = asJson(asJson(j['match'])['opponent'])['cutout'] as String?,
+      beaten = WrestlerCard.orNull(j['beaten']),
+      now = asList(j['now'], MatchInfo.new),
+      currentYear = _i(j['currentYear']),
+      rankYear = _i(asJson(j['rank'])['year']),
+      rank = asJson(j['rank'])['rank'] as int?,
+      seasonYear = _i(asJson(j['season'])['year']),
+      wins = _i(asJson(j['season'])['wins']),
+      losses = _i(asJson(j['season'])['losses']),
+      next = j['nextTournament'] is Map ? NextTournament(asJson(j['nextTournament'])) : null,
+      nextTitle = j['nextTitle'] is Map ? NextTitle(asJson(j['nextTitle'])) : null;
+
+  static ({int round, WrestlerCard opponent, bool won}) _bout(Json j) =>
+      (round: _i(j['round']), opponent: WrestlerCard(asJson(j['opponent'])), won: j['won'] == true);
+}
+
+/// Удахгүй болох тэмцээн, миний бүртгэлтэй хамт
+class NextTournament extends Tournament {
+  final String location, registrationOpensAt;
+
+  /// open | opens_later | closed
+  final String registration;
+
+  /// pending | approved | rejected | withdrawn, илгээгээгүй бол хоосон
+  final String entry, entryReason;
+
+  NextTournament(super.j)
+    : location = _s(j['location']),
+      registration = _s(j['registration']),
+      registrationOpensAt = _s(j['registrationOpensAt']),
+      entry = _s(asJson(j['entry'])['status']),
+      entryReason = _s(asJson(j['entry'])['reason']);
+}
+
+class NextTitle {
+  final String name, requirement;
+  final int rounds, best;
+  NextTitle(Json j) : name = _s(j['name']), requirement = _s(j['requirement']), rounds = _i(j['naadamRounds']), best = _i(j['bestNaadamRounds']);
+}

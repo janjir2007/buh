@@ -39,3 +39,22 @@ String clockText(Duration d) {
   if (d.inHours == 0) return '${d.inMinutes}:$s';
   return '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}:$s';
 }
+
+/// Нэрийн "-ийг/-ыг": Ундрахбилэгийг, Хасбаатарыг, Мөнгөнхүүг, Тулгыг
+String accusative(String name) {
+  final low = name.toLowerCase();
+  if (low.isEmpty) return name;
+  // Урт эгшиг, й-ээр төгссөн
+  if (RegExp(r'(аа|ээ|ий|оо|өө|уу|үү|[аоуүэөяеё]й|[уүюыё])$').hasMatch(low)) return [name, 'г'].join();
+  final base = RegExp(r'[аоэөияеь]$').hasMatch(low) ? name.substring(0, name.length - 1) : name;
+  // Нийлмэл нэрэнд сүүлийн үгийн эгшиг шийднэ: эр бол -ыг. ж ч ш г к, и, ь-ийн дараа үргэлж -ийг.
+  final vowels = RegExp('[аоуыяёюэөүе]').allMatches(low);
+  final back = vowels.isNotEmpty && 'аоуыяёю'.contains(vowels.last[0]!);
+  return [base, back && !RegExp(r'[жчшгкиь]$').hasMatch(low) ? 'ыг' : 'ийг'].join();
+}
+
+/// Мэдээлэл хэр хуучин: "Саяны", "3 минутын өмнөх", "2 цагийн өмнөх"
+String agoText(Duration d) {
+  if (d.inMinutes < 1) return 'Саяны';
+  return d.inHours < 1 ? '${d.inMinutes} минутын өмнөх' : '${d.inHours} цагийн өмнөх';
+}

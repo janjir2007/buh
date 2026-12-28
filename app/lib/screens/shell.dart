@@ -11,6 +11,12 @@ import 'fan/matches_screen.dart';
 import 'fan/ranking_screen.dart';
 import 'fan/wrestlers_screen.dart';
 
+/// Нүүр, Барилдааны нийтлэг тойм. Амьд тэмцээн 5 секунд тутам; тэмцээнгүй үед зөвхөн эхэлснийг нь мэдэхэд хангалттай.
+Poller<HomeData> homePoller(AppState state) => Poller<HomeData>(
+  state.loadHome,
+  every: (d) => d != null && (d.live == null || d.live!.status == 'finished') ? const Duration(seconds: 30) : const Duration(seconds: 5),
+);
+
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -20,11 +26,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   // Нүүр, Барилдаан хоёр нэг тоймыг хэрэглэнэ: таб солиход дэлгэц хоосрохгүй, давхар ачаалахгүй.
-  // Амьд тэмцээн 5 секунд тутам; тэмцээнгүй үед зөвхөн эхэлснийг нь мэдэхэд хангалттай.
-  late final _home = Poller<HomeData>(
-    AppScope.read(context).loadHome,
-    every: (d) => d != null && (d.live == null || d.live!.status == 'finished') ? const Duration(seconds: 30) : const Duration(seconds: 5),
-  );
+  late final _home = homePoller(AppScope.read(context));
 
   @override
   void dispose() {

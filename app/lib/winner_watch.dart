@@ -13,6 +13,7 @@ const noInterrupt = RouteSettings(arguments: #noInterrupt);
 /// - Зөвхөн апп нээлттэй байхад гарсан шинэ ялалт. Апп нээх, буцаж ирэх, нэвтрэх, шинээр дагах үеийн
 ///   эхний хариу нь суурь: тэнд байгаа ялалт хуучин гэж тооцогдоно.
 /// - Бөхийн нэг барилдаанд нэг л удаа. Олон бол ээлжлэн, эрт ялсан нь эхэндээ.
+/// - Бөхийн хэсэг нээлттэй үед огт гарахгүй, хураагдахгүй. Бөхийн өөрийнх нь ялалтад хэзээ ч гарахгүй (өөрийнх нь нүүрт байгаа).
 /// - Бичиж байхад, [noInterrupt] дэлгэц дээр хүлээнэ. Дүн буцаагдвал хаана.
 class WinnerWatch with WidgetsBindingObserver {
   WinnerWatch(this._state);
@@ -35,7 +36,7 @@ class WinnerWatch with WidgetsBindingObserver {
 
   /// Үүнээс өмнө илгээсэн хүсэлтийн хариу хуучирсан (апп ард орохоос өмнөх)
   int _staleUpTo = 0;
-  bool _front = true, _disposed = false;
+  bool _front = true, _bukh = false, _disposed = false;
   Timer? _next, _typing;
   TextEditingController? _field;
 
@@ -66,10 +67,15 @@ class WinnerWatch with WidgetsBindingObserver {
     if (front) {
       _poll();
     } else {
-      _staleUpTo = _state.mineSent;
-      _known.clear();
-      _queue.clear();
+      _forget();
     }
+  }
+
+  /// Одоогоос өмнөх бүх ялалт хуучин: дараагийн хариу нь шинэ суурь
+  void _forget() {
+    _staleUpTo = _state.mineSent;
+    _known.clear();
+    _queue.clear();
   }
 
   /// Гар нээгдэх, хаагдах
@@ -79,14 +85,18 @@ class WinnerWatch with WidgetsBindingObserver {
   void _changed() {
     if (_state.api.token != _token) {
       _token = _state.api.token;
-      _staleUpTo = _state.mineSent;
       _seen.clear();
-      _known.clear();
-      _queue.clear();
+      _forget();
       _next?.cancel();
       _close();
     }
-    if (!_state.loggedIn || !_front || _state.mineAnswer == _answer) return;
+    if (_state.bukh != _bukh) {
+      _bukh = _state.bukh;
+      _forget();
+      _close();
+      _schedule(Duration.zero);
+    }
+    if (!_state.loggedIn || !_front || _bukh || _state.mineAnswer == _answer) return;
     _answer = _state.mineAnswer;
     if (_answer <= _staleUpTo) {
       _schedule(Duration.zero);
@@ -99,7 +109,7 @@ class WinnerWatch with WidgetsBindingObserver {
   // Нүүр 5 секунд тутам өөрөө ачаалдаг: хариу бүрээс хойш 6 секунд тоолох тул тэнд давхар хүсэлт явахгүй
   void _schedule([Duration? wait]) {
     _next?.cancel();
-    if (_disposed || !_front || !_state.loggedIn || _state.follows.isEmpty) return;
+    if (_disposed || !_front || _bukh || !_state.loggedIn || _state.follows.isEmpty) return;
     final fighting = _open != null || _state.follows.any((f) => f.state != null && f.state != 'out');
     _next = Timer(wait ?? Duration(seconds: fighting ? 6 : 30), _poll);
   }
@@ -115,6 +125,7 @@ class WinnerWatch with WidgetsBindingObserver {
     final found = <WinView>[];
     final now = _state.clock.now;
     for (final f in _state.follows) {
+      if (f.wrestler.id == _state.wrestlerId) continue;
       final baseline = _known.add(f.wrestler.id);
       for (final (i, win) in f.today.indexed) {
         final key = (win.matchId, f.wrestler.id);
@@ -176,7 +187,7 @@ class WinnerWatch with WidgetsBindingObserver {
 
   void _show() {
     final navigator = routes.navigator;
-    if (_disposed || !_front || navigator == null || _open != null || _busy) return;
+    if (_disposed || !_front || _bukh || navigator == null || _open != null || _busy) return;
     _queue.removeWhere((w) => !_state.isFollowing(w.wrestler.id));
     if (_queue.isEmpty) return;
     final win = _open = _queue.removeAt(0);

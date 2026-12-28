@@ -150,24 +150,22 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
 
   Widget _chip(String label, bool mine) {
     final on = _onlyMine == mine;
-    return Semantics(
+    return Tap(
       selected: on,
-      child: Tap(
-        onTap: () {
-          setState(() => _onlyMine = mine);
-          if (mine) unawaited(AppScope.read(context).loadMine());
-        },
-        radius: 12,
-        color: on ? C.ink : C.paleBlue,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Center(
-            widthFactor: 1,
-            child: Text(
-              label,
-              style: ts(16, weight: w600, color: on ? Colors.white : C.ink),
-            ),
+      onTap: () {
+        setState(() => _onlyMine = mine);
+        if (mine) unawaited(AppScope.read(context).loadMine());
+      },
+      radius: 12,
+      color: on ? C.ink : C.paleBlue,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: ts(16, weight: w600, color: on ? Colors.white : C.ink),
           ),
         ),
       ),

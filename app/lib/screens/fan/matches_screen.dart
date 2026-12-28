@@ -17,7 +17,10 @@ import '../../widgets/ui.dart';
 class MatchesScreen extends StatefulWidget {
   final Poller<HomeData> home;
   final bool active;
-  const MatchesScreen(this.home, {super.key, required this.active});
+
+  /// null: Нүүр таб руу
+  final VoidCallback? onBack;
+  const MatchesScreen(this.home, {super.key, required this.active, this.onBack});
 
   @override
   State<MatchesScreen> createState() => _MatchesScreenState();
@@ -79,7 +82,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(name ?? 'Барилдаан', results: state.showResults),
+          _Header(name ?? 'Барилдаан', results: state.showResults, onBack: widget.onBack),
           Expanded(
             child: data == null
                 ? (widget.home.error == null ? const LoadingView() : ErrorView(error: widget.home.error!, onRetry: widget.home.refresh))
@@ -98,7 +101,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
 class _Header extends StatelessWidget {
   final String title;
   final bool results;
-  const _Header(this.title, {required this.results});
+  final VoidCallback? onBack;
+  const _Header(this.title, {required this.results, this.onBack});
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +115,7 @@ class _Header extends StatelessWidget {
           Row(
             children: [
               Tap(
-                onTap: () => state.goTab(AppState.homeTab),
+                onTap: onBack ?? () => state.goTab(AppState.homeTab),
                 radius: 24,
                 label: 'Буцах',
                 child: const SizedBox(
@@ -409,32 +413,30 @@ class _Results extends StatelessWidget {
 
   Widget _tab(LiveTournament t, int i, bool on) {
     final out = i <= (t.shownRound ?? 0);
-    return Semantics(
+    return Tap(
       selected: on,
-      child: Tap(
-        onTap: () => rounds.pick(i),
-        label: '$i-р даваа',
-        radius: 12,
-        color: on
-            ? C.blue
-            : out
-            ? C.soft
-            : const Color(0xFFF3F4F9),
-        child: ExcludeSemantics(
-          child: SizedBox(
-            height: 48,
-            child: Center(
-              child: OneLine(
-                '$i',
-                style: ts(
-                  18,
-                  weight: w700,
-                  color: on
-                      ? Colors.white
-                      : out
-                      ? C.ink
-                      : C.mute,
-                ),
+      onTap: () => rounds.pick(i),
+      label: '$i-р даваа',
+      radius: 12,
+      color: on
+          ? C.blue
+          : out
+          ? C.soft
+          : const Color(0xFFF3F4F9),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: OneLine(
+              '$i',
+              style: ts(
+                18,
+                weight: w700,
+                color: on
+                    ? Colors.white
+                    : out
+                    ? C.ink
+                    : C.mute,
               ),
             ),
           ),

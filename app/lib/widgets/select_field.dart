@@ -52,26 +52,24 @@ class SelectField extends StatelessWidget {
             ],
           ),
           for (final (i, option) in options.indexed)
-            Semantics(
+            Tap(
               selected: i == index,
-              child: Tap(
-                onTap: () => Navigator.pop(context, i),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 54),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: C.line)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          option,
-                          style: ts(17, weight: i == index ? w700 : w500, color: i == index ? C.blue : C.ink),
-                        ),
+              onTap: () => Navigator.pop(context, i),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 54),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: C.line)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        option,
+                        style: ts(17, weight: i == index ? w700 : w500, color: i == index ? C.blue : C.ink),
                       ),
-                      if (i == index) const AppIcon(Ic.check, size: 22, color: C.blue),
-                    ],
-                  ),
+                    ),
+                    if (i == index) const AppIcon(Ic.check, size: 22, color: C.blue),
+                  ],
                 ),
               ),
             ),

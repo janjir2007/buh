@@ -281,6 +281,16 @@ void main() {
       return api;
     }
 
+    testWidgets('дэлгэц уншигчид: товч, асаалттай эсэх, сонгосон таб нь нэг зүйл', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, reminding({2}), token: 't');
+      expect(tester.getSemantics(find.text(on)), isSemantics(label: on, isButton: true, hasToggledState: true, isToggled: true));
+      expect(tester.getSemantics(find.text('Нүүр')), isSemantics(label: 'Нүүр', isButton: true, hasSelectedState: true, isSelected: true));
+      expect(tester.getSemantics(find.text('Чансаа').last), isSemantics(label: 'Чансаа', isButton: true, hasSelectedState: true, isSelected: false));
+      await stop(tester);
+      handle.dispose();
+    });
+
     testWidgets('асааж, унтраана', (tester) async {
       final saved = <int>{};
       await pumpApp(tester, reminding(saved), token: 't');

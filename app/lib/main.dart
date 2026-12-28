@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'config.dart';
+import 'poller.dart';
+import 'screens/bukh/shell.dart';
 import 'screens/shell.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -31,15 +33,35 @@ class BuhApp extends StatefulWidget {
 class _BuhAppState extends State<BuhApp> {
   late final _winners = WinnerWatch(widget.state);
 
+  /// Бөхийн эрх нээгдсэн, хаагдсаныг апп нээх, буцаж ирэх бүрд, бөх эсвэл хүсэлт нь хүлээгдэж буй бол 30 секунд тутам асууна
+  late final Poller<void> _access = Poller(
+    widget.state.fetchMe,
+    every: (_) =>
+        widget.state.isWrestler || widget.state.requestPending || _access.error != null ? const Duration(seconds: 30) : const Duration(hours: 1),
+  );
+  bool _pending = false;
+
+  void _changed() {
+    final state = widget.state;
+    // Хүсэлт дөнгөж илгээсэн: урт хүлээлтийг эхнээс нь
+    if (state.requestPending && !_pending) _access.visible = false;
+    _pending = state.requestPending;
+    _access.visible = state.loggedIn;
+  }
+
   @override
   void initState() {
     super.initState();
     _winners.start();
+    widget.state.addListener(_changed);
+    _changed();
   }
 
   @override
   void dispose() {
     _winners.dispose();
+    widget.state.removeListener(_changed);
+    _access.dispose();
     super.dispose();
   }
 
@@ -54,8 +76,9 @@ class _BuhAppState extends State<BuhApp> {
       supportedLocales: const [Locale('mn'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scaffoldMessengerKey: widget.state.messengerKey,
+      navigatorKey: widget.state.navigatorKey,
       navigatorObservers: [_winners.routes],
-      home: const Shell(),
+      home: Builder(builder: (context) => AppScope.of(context).bukh ? const BukhShell() : const Shell()),
     ),
   );
 }

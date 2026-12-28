@@ -44,7 +44,7 @@ class _MeScreenState extends State<MeScreen> {
     final mine = state.loadMine();
     final List<Object?> replies;
     try {
-      replies = await Future.wait([state.api.get('/me'), state.api.get('/me/notification-settings')]);
+      replies = await Future.wait([state.fetchMe(), state.api.get('/me/notification-settings')]);
     } finally {
       await mine; // дуусахаас нааш дараагийн ачаалал эхлэхгүй
     }
@@ -216,6 +216,11 @@ class _MeScreenState extends State<MeScreen> {
           Semantics(header: true, child: Text('Бөхийн хэсэг', style: h2Style)),
           const SizedBox(height: 4),
           _role(me),
+          if (state.isWrestler)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: BigButton('Бөхийн хэсэг рүү', color: C.blue, onTap: state.enterBukh),
+            ),
           const SizedBox(height: 20),
           _logout(state),
           Center(child: TextLink('Бүртгэл устгах', () => unawaited(_delete(me)), color: C.mute)),
@@ -336,37 +341,35 @@ class _Switch extends StatelessWidget {
   Widget build(BuildContext context) {
     final time = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150);
     return MergeSemantics(
-      child: Semantics(
+      child: Tap(
         toggled: on,
-        child: Tap(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 59),
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: C.soft)),
-            ),
-            child: Row(
-              children: [
-                Expanded(child: Text(label, style: ts(17))),
-                const SizedBox(width: 12),
-                AnimatedContainer(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 59),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: C.soft)),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, style: ts(17))),
+              const SizedBox(width: 12),
+              AnimatedContainer(
+                duration: time,
+                width: 52,
+                height: 32,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(color: on ? C.blue : const Color(0xFF8A93B5), borderRadius: BorderRadius.circular(16)),
+                child: AnimatedAlign(
                   duration: time,
-                  width: 52,
-                  height: 32,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(color: on ? C.blue : const Color(0xFF8A93B5), borderRadius: BorderRadius.circular(16)),
-                  child: AnimatedAlign(
-                    duration: time,
-                    alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: SizedBox(width: 26, height: 26),
-                    ),
+                  alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: SizedBox(width: 26, height: 26),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

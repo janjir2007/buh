@@ -134,11 +134,12 @@ Future<AppState> pumpApp(
   WidgetTester tester,
   FakeApi api, {
   String? token,
+  int? wrestlerId,
   Size size = const Size(390, 844),
   double textScale = 1,
   bool settle = true,
 }) async {
-  FlutterSecureStorage.setMockInitialValues({ApiClient.tokenKey: ?token});
+  FlutterSecureStorage.setMockInitialValues({ApiClient.tokenKey: ?token, ApiClient.wrestlerKey: ?wrestlerId?.toString()});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;

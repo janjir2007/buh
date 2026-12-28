@@ -10,7 +10,7 @@ const BACKEND = path.join(__dirname, "..", "..", "backend");
 const ROOT = path.join(__dirname, "..", "build", "web");
 const OUT = path.join(__dirname, "..", "screenshots");
 const REF = path.join(__dirname, "..", "..", "reference", "screens");
-const REFS = { 1: "fan-1-home-live-results-wrestlers", 2: "fan-2-profile-winner-ranking-login", 3: "fan-3-rules-bio-quiethome-mypage" };
+const REFS = { 1: "fan-1-home-live-results-wrestlers", 2: "fan-2-profile-winner-ranking-login", 3: "fan-3-rules-bio-quiethome-mypage", 4: "bukh-1-tournamentday-signup-record-info", 5: "bukh-2-title-join-won-home" };
 const BUILT_API = "http://localhost:4411"; // flutter build web-ийн API_URL
 const SIZES = [[390, 844], [360, 640]];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".ttf": "font/ttf" };
@@ -76,7 +76,7 @@ async function run(slot, scenario) {
         await page.goto(WEB);
         await page.locator("flt-semantics-placeholder").waitFor({ state: "attached", timeout: 60_000 });
         await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click());
-        await button(page, "Чансаа").waitFor();
+        await button(page, /^(Чансаа|Тэмцээн)$/).waitFor(); // үзэгчийн эсвэл бөхийн хэсэг
         await wait(1200);
       }),
       tap: (name, exact) => each(({ page }) => button(page, name, exact).click()),
@@ -119,6 +119,7 @@ async function run(slot, scenario) {
         await ctx.type("Утасны дугаар", phone);
         await ctx.type("Нууц үг", demoPassword);
         await ctx.tap("Нэвтрэх");
+        if (phone === "88110000") return each(({ page }) => button(page, "Тэмцээн").waitFor()); // бөх: шууд бөхийн хэсэг
         await each(({ page }) => button(page, "Бөх нэмэх").waitFor());
         await ctx.tap("Буцах");
         await each(({ page }) => button(page, "Миний хуудас").waitFor());
