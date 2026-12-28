@@ -1,0 +1,106 @@
+import { expect, type Page, test } from "@playwright/test";
+import path from "node:path";
+import { call, dialog, expectNoSideScroll, get, loginAs, matchesOf, playRound, win } from "./helpers";
+
+// npm run screenshots → admin/screenshots/<width>-<name>.png (git-ignored)
+const SIZES = [
+  [1280, 800],
+  [1024, 768],
+];
+type Item = { id: number; name: string; status: string };
+
+async function shoot(page: Page, name: string) {
+  await page.locator(".spinner").first().waitFor({ state: "detached" });
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    // The tall page is captured whole; a dialog is captured as seen
+    const modal = await dialog(page).count();
+    await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
+    await expectNoSideScroll(page);
+    await page.screenshot({ path: path.join(__dirname, "..", "screenshots", `${width}-${name}.png`), fullPage: !modal, animations: "disabled" });
+  }
+}
+
+test("screenshots", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await page.goto("/login");
+  await shoot(page, "01-login");
+  const { items } = await call<{ items: Item[] }>("GET", "/tournaments");
+  const winter = items.find((t) => t.name.startsWith("Өвлийн"))!;
+  const live = items.find((t) => t.status === "live")!;
+
+  await loginAs(page, "/results");
+  await win(page, (await matchesOf(live.id)).find((m) => m.status === "live")!.red.name).waitFor();
+  await shoot(page, "02-results");
+  await page.locator(".undo").getByRole("button").click();
+  await shoot(page, "03-results-undo-confirm");
+
+  const go = async (url: string, name: string) => {
+    await page.goto(url);
+    await page.locator(".main h1").waitFor();
+    await page.locator(".list li, form .field, .arena").first().waitFor();
+    await shoot(page, name);
+  };
+  await go("/requests", "10-requests-entries");
+  await page.getByRole("button", { name: "Татгалзах" }).first().click();
+  await shoot(page, "11-requests-reject");
+  await go("/requests?tab=roles", "12-requests-roles");
+  await page.getByRole("button", { name: "Зөвшөөрөх" }).first().click();
+  await shoot(page, "13-requests-role-approve");
+  await go("/requests?tab=titles", "14-requests-titles");
+  await go("/requests?tab=profiles", "15-requests-profiles");
+  await page.goto("/tournaments/new");
+  await page.getByLabel("Тэмцээний нэр").fill("Хаврын цом");
+  await page.getByLabel("Болох өдөр").fill("2027-03-13");
+  await page.getByLabel("Бүртгэл хаах өдөр").fill("2027-03-01");
+  await page.getByLabel("Байршил").fill("Бөхийн өргөө, Улаанбаатар");
+  await page.getByRole("button", { name: "256" }).click();
+  await shoot(page, "20-tournament-new");
+  await go("/tournaments", "21-tournaments");
+  await go(`/tournaments/${winter.id}`, "22-tournament-registration");
+  await page.getByRole("button", { name: "Бөх нэмэх" }).click();
+  await dialog(page).getByRole("checkbox").first().waitFor();
+  await shoot(page, "23-tournament-add");
+  await go(`/tournaments/${winter.id}/edit`, "24-tournament-edit");
+
+  const { items: people } = await call<{ items: Item[] }>("GET", `/wrestlers?q=${encodeURIComponent("Ж.Хасбаатар")}`);
+  await go("/wrestlers", "30-wrestlers");
+  await go(`/wrestlers/${people[0].id}`, "31-wrestler");
+  await page.getByRole("button", { name: /устгах$/ }).first().click();
+  await dialog(page).getByRole("button", { name: "Устгах" }).click();
+  await dialog(page).getByText("Одоогийн цолыг шалгана уу").waitFor();
+  await shoot(page, "32-wrestler-title-check");
+  await go("/wrestlers/new", "33-wrestler-new");
+  await go("/settings", "40-settings-staff");
+  await go("/settings?tab=points", "41-settings-points");
+  await page.getByRole("button", { name: "Засах" }).first().click();
+  await shoot(page, "42-settings-rule");
+
+  // The first draw, then a lost connection and the final, on the demo tournaments
+  await call("POST", `/tournaments/${winter.id}/close`);
+  await call("POST", `/tournaments/${winter.id}/draw`);
+  await go(`/tournaments/${winter.id}`, "25-tournament-draw");
+  await page.goto(`/results?t=${live.id}`);
+  const m = (await matchesOf(live.id)).find((x) => x.status === "live")!;
+  await win(page, m.red.name).waitFor();
+  await context.setOffline(true);
+  await win(page, m.red.name).click();
+  await page.locator(".unsent").waitFor();
+  expect(await page.locator(".arena img").evaluateAll((l) => l.map((i) => (i as HTMLImageElement).naturalWidth > 0))).toEqual([true, true]);
+  await shoot(page, "04-results-unsent");
+  await context.setOffline(false);
+  await page.locator(".unsent .gold:enabled").waitFor();
+  await shoot(page, "05-results-unsent-ready");
+  await page.getByRole("button", { name: "Устгах" }).click();
+  await playRound(live.id);
+  await page.locator(".draw").waitFor();
+  await shoot(page, "06-results-round-done");
+  for (let t = await get(live.id); !t.finalDone; t = await get(live.id)) {
+    await call("POST", `/tournaments/${live.id}/confirm-round`, { round: t.currentRound, drawKey: t.drawKey });
+    await playRound(live.id);
+  }
+  await page.getByRole("button", { name: "Тэмцээн дуусгах" }).waitFor();
+  await shoot(page, "07-results-final");
+  await page.getByRole("button", { name: "Тэмцээн дуусгах" }).click();
+  await shoot(page, "08-results-finish-confirm");
+});
