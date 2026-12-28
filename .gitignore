@@ -1,0 +1,21 @@
+reference/
+node_modules/
+.env
+.env.*
+!.env.example
+uploads/
+.DS_Store
+# Flutter
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+# Android гарын үсгийн түлхүүр
+key.properties
+*.jks
+*.keystore
+# Next.js
+.next/
+out/
