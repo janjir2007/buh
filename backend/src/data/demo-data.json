@@ -1,0 +1,1091 @@
+{
+ "note": "Зохиомол demo өгөгдөл. Жинхэнэ бөх биш. Зургийг AI-аар үүсгэсэн.",
+ "wrestlers": [
+  {
+   "no": 1,
+   "name": "Г.Сүлдбаатар",
+   "title": "Улсын заан",
+   "aimag": "Архангай",
+   "photo": "images/wrestler-01.jpg"
+  },
+  {
+   "no": 2,
+   "name": "Д.Тэнгисболд",
+   "title": "Улсын гарьд",
+   "aimag": "Увс",
+   "photo": "images/wrestler-02.jpg"
+  },
+  {
+   "no": 3,
+   "name": "Э.Мөнгөнхүү",
+   "title": "Улсын начин",
+   "aimag": "Хэнтий",
+   "photo": "images/wrestler-03.jpg"
+  },
+  {
+   "no": 4,
+   "name": "Ж.Хасбаатар",
+   "title": "Аймгийн арслан",
+   "aimag": "Баянхонгор",
+   "photo": "images/wrestler-04.jpg"
+  },
+  {
+   "no": 5,
+   "name": "О.Ундрахбилэг",
+   "title": "Улсын харцага",
+   "aimag": "Өвөрхангай",
+   "photo": "images/wrestler-05.jpg"
+  },
+  {
+   "no": 6,
+   "name": "С.Бүргэдхүү",
+   "title": "Улсын начин",
+   "aimag": "Завхан",
+   "photo": "images/wrestler-06.jpg"
+  },
+  {
+   "no": 7,
+   "name": "Т.Чулуунхүү",
+   "title": "Аймгийн арслан",
+   "aimag": "Дундговь",
+   "photo": "images/wrestler-07.jpg"
+  },
+  {
+   "no": 8,
+   "name": "Л.Нарансүх",
+   "title": "Улсын арслан",
+   "aimag": "Төв",
+   "photo": "images/wrestler-08.jpg"
+  },
+  {
+   "no": 9,
+   "name": "Х.Отгонтөгс",
+   "title": "Аймгийн заан",
+   "aimag": "Хөвсгөл",
+   "photo": "images/wrestler-09.jpg"
+  },
+  {
+   "no": 10,
+   "name": "Ц.Батсүлд",
+   "title": "Улсын начин",
+   "aimag": "Сүхбаатар",
+   "photo": "images/wrestler-10.jpg"
+  },
+  {
+   "no": 11,
+   "name": "Б.Энхмандах",
+   "title": "Аймгийн арслан",
+   "aimag": "Дорнод",
+   "photo": "images/wrestler-11.jpg"
+  },
+  {
+   "no": 12,
+   "name": "А.Жавхланбат",
+   "title": "Аймгийн заан",
+   "aimag": "Дорнод",
+   "photo": "images/wrestler-12.jpg"
+  },
+  {
+   "no": 13,
+   "name": "М.Сэргэлэнбат",
+   "title": "Аймгийн харцага",
+   "aimag": "Ховд",
+   "photo": "images/wrestler-13.jpg"
+  },
+  {
+   "no": 14,
+   "name": "Р.Гантигхүү",
+   "title": "Аймгийн арслан",
+   "aimag": "Говь-Алтай",
+   "photo": "images/wrestler-14.jpg"
+  },
+  {
+   "no": 15,
+   "name": "П.Идэрхангай",
+   "title": "Аймгийн заан",
+   "aimag": "Ховд",
+   "photo": "images/wrestler-15.jpg"
+  },
+  {
+   "no": 16,
+   "name": "Ч.Төгсжаргал",
+   "title": "Аймгийн начин",
+   "aimag": "Өвөрхангай",
+   "photo": "images/wrestler-16.jpg"
+  },
+  {
+   "no": 17,
+   "name": "С.Амарсайхан",
+   "title": "Аймгийн начин",
+   "aimag": "Увс",
+   "photo": null
+  },
+  {
+   "no": 18,
+   "name": "Э.Билгүүнтөр",
+   "title": "Аймгийн начин",
+   "aimag": "Баян-Өлгий",
+   "photo": null
+  },
+  {
+   "no": 19,
+   "name": "Л.Ганзориг",
+   "title": "Аймгийн начин",
+   "aimag": "Дархан-Уул",
+   "photo": null
+  },
+  {
+   "no": 20,
+   "name": "Т.Даваажав",
+   "title": "Аймгийн начин",
+   "aimag": "Орхон",
+   "photo": null
+  },
+  {
+   "no": 21,
+   "name": "А.Ерөөлтбаяр",
+   "title": "Аймгийн начин",
+   "aimag": "Төв",
+   "photo": null
+  },
+  {
+   "no": 22,
+   "name": "М.Жаргалмөнх",
+   "title": "Аймгийн начин",
+   "aimag": "Архангай",
+   "photo": null
+  },
+  {
+   "no": 23,
+   "name": "У.Зориг",
+   "title": "Аймгийн начин",
+   "aimag": "Говьсүмбэр",
+   "photo": null
+  },
+  {
+   "no": 24,
+   "name": "Б.Лувсандорж",
+   "title": "Аймгийн начин",
+   "aimag": "Завхан",
+   "photo": null
+  },
+  {
+   "no": 25,
+   "name": "Н.Мягмарсүрэн",
+   "title": "Аймгийн начин",
+   "aimag": "Сэлэнгэ",
+   "photo": null
+  },
+  {
+   "no": 26,
+   "name": "Х.Номинбаяр",
+   "title": "Аймгийн начин",
+   "aimag": "Хэнтий",
+   "photo": null
+  },
+  {
+   "no": 27,
+   "name": "Г.Оргилболд",
+   "title": "Аймгийн начин",
+   "aimag": "Говь-Алтай",
+   "photo": null
+  },
+  {
+   "no": 28,
+   "name": "О.Пүрэвбат",
+   "title": "Аймгийн начин",
+   "aimag": "Дундговь",
+   "photo": null
+  },
+  {
+   "no": 29,
+   "name": "Ц.Равдан",
+   "title": "Сумын заан",
+   "aimag": "Сүхбаатар",
+   "photo": null
+  },
+  {
+   "no": 30,
+   "name": "Д.Самданжамц",
+   "title": "Сумын заан",
+   "aimag": "Хөвсгөл",
+   "photo": null
+  },
+  {
+   "no": 31,
+   "name": "Г.Даваадорж",
+   "title": "Сумын заан",
+   "aimag": "Төв",
+   "photo": null
+  },
+  {
+   "no": 32,
+   "name": "Ч.Ууганбаяр",
+   "title": "Сумын заан",
+   "aimag": "Дорнод",
+   "photo": null
+  },
+  {
+   "no": 33,
+   "name": "Ж.Хүрэлбаатар",
+   "title": "Сумын заан",
+   "aimag": "Өмнөговь",
+   "photo": null
+  },
+  {
+   "no": 34,
+   "name": "Р.Цогтбаяр",
+   "title": "Сумын заан",
+   "aimag": "Ховд",
+   "photo": null
+  },
+  {
+   "no": 35,
+   "name": "Ш.Чинзориг",
+   "title": "Сумын заан",
+   "aimag": "Баянхонгор",
+   "photo": null
+  },
+  {
+   "no": 36,
+   "name": "З.Шинэбаяр",
+   "title": "Сумын заан",
+   "aimag": "Дорноговь",
+   "photo": null
+  },
+  {
+   "no": 37,
+   "name": "С.Эрхэмбаяр",
+   "title": "Сумын заан",
+   "aimag": "Өвөрхангай",
+   "photo": null
+  },
+  {
+   "no": 38,
+   "name": "Э.Янжив",
+   "title": "Сумын заан",
+   "aimag": "Увс",
+   "photo": null
+  },
+  {
+   "no": 39,
+   "name": "Л.Бямбадорж",
+   "title": "Сумын заан",
+   "aimag": "Баян-Өлгий",
+   "photo": null
+  },
+  {
+   "no": 40,
+   "name": "Т.Нямдаваа",
+   "title": "Сумын заан",
+   "aimag": "Дархан-Уул",
+   "photo": null
+  },
+  {
+   "no": 41,
+   "name": "А.Амарсайхан",
+   "title": "Сумын начин",
+   "aimag": "Орхон",
+   "photo": null
+  },
+  {
+   "no": 42,
+   "name": "М.Билгүүнтөр",
+   "title": "Сумын начин",
+   "aimag": "Төв",
+   "photo": null
+  },
+  {
+   "no": 43,
+   "name": "У.Ганзориг",
+   "title": "Сумын начин",
+   "aimag": "Архангай",
+   "photo": null
+  },
+  {
+   "no": 44,
+   "name": "Б.Даваажав",
+   "title": "Сумын начин",
+   "aimag": "Говьсүмбэр",
+   "photo": null
+  },
+  {
+   "no": 45,
+   "name": "Н.Ерөөлтбаяр",
+   "title": "Сумын начин",
+   "aimag": "Завхан",
+   "photo": null
+  },
+  {
+   "no": 46,
+   "name": "Х.Жаргалмөнх",
+   "title": "Сумын начин",
+   "aimag": "Сэлэнгэ",
+   "photo": null
+  },
+  {
+   "no": 47,
+   "name": "Г.Зориг",
+   "title": "Сумын начин",
+   "aimag": "Хэнтий",
+   "photo": null
+  },
+  {
+   "no": 48,
+   "name": "О.Лувсандорж",
+   "title": "Сумын начин",
+   "aimag": "Говь-Алтай",
+   "photo": null
+  },
+  {
+   "no": 49,
+   "name": "Ц.Мягмарсүрэн",
+   "title": "Сумын начин",
+   "aimag": "Дундговь",
+   "photo": null
+  },
+  {
+   "no": 50,
+   "name": "Д.Номинбаяр",
+   "title": "Сумын начин",
+   "aimag": "Сүхбаатар",
+   "photo": null
+  },
+  {
+   "no": 51,
+   "name": "П.Оргилболд",
+   "title": "Сумын начин",
+   "aimag": "Хөвсгөл",
+   "photo": null
+  },
+  {
+   "no": 52,
+   "name": "Ч.Пүрэвбат",
+   "title": "Сумын начин",
+   "aimag": "Булган",
+   "photo": null
+  },
+  {
+   "no": 53,
+   "name": "Ж.Равдан",
+   "title": "Залуу бөх",
+   "aimag": "Дорнод",
+   "photo": null
+  },
+  {
+   "no": 54,
+   "name": "Р.Самданжамц",
+   "title": "Залуу бөх",
+   "aimag": "Өмнөговь",
+   "photo": null
+  },
+  {
+   "no": 55,
+   "name": "Ш.Төмөрхуяг",
+   "title": "Залуу бөх",
+   "aimag": "Ховд",
+   "photo": null
+  },
+  {
+   "no": 56,
+   "name": "З.Ууганбаяр",
+   "title": "Залуу бөх",
+   "aimag": "Баянхонгор",
+   "photo": null
+  },
+  {
+   "no": 57,
+   "name": "С.Хүрэлбаатар",
+   "title": "Залуу бөх",
+   "aimag": "Дорноговь",
+   "photo": null
+  },
+  {
+   "no": 58,
+   "name": "Э.Цогтбаяр",
+   "title": "Залуу бөх",
+   "aimag": "Өвөрхангай",
+   "photo": null
+  },
+  {
+   "no": 59,
+   "name": "Л.Чинзориг",
+   "title": "Залуу бөх",
+   "aimag": "Увс",
+   "photo": null
+  },
+  {
+   "no": 60,
+   "name": "Т.Шинэбаяр",
+   "title": "Залуу бөх",
+   "aimag": "Баян-Өлгий",
+   "photo": null
+  },
+  {
+   "no": 61,
+   "name": "А.Эрхэмбаяр",
+   "title": "Залуу бөх",
+   "aimag": "Дархан-Уул",
+   "photo": null
+  },
+  {
+   "no": 62,
+   "name": "М.Янжив",
+   "title": "Залуу бөх",
+   "aimag": "Орхон",
+   "photo": null
+  },
+  {
+   "no": 63,
+   "name": "Б.Золбоо",
+   "title": "Залуу бөх",
+   "aimag": "Орхон",
+   "photo": null
+  },
+  {
+   "no": 64,
+   "name": "Б.Нямдаваа",
+   "title": "Залуу бөх",
+   "aimag": "Архангай",
+   "photo": null
+  }
+ ],
+ "liveTournament": {
+  "name": "Тэнгэрийн цом 2026",
+  "size": 64,
+  "rounds": [
+   {
+    "round": 1,
+    "matches": [
+     {
+      "red": 1,
+      "blue": 64,
+      "winner": 1,
+      "status": "done"
+     },
+     {
+      "red": 2,
+      "blue": 63,
+      "winner": 2,
+      "status": "done"
+     },
+     {
+      "red": 3,
+      "blue": 62,
+      "winner": 3,
+      "status": "done"
+     },
+     {
+      "red": 4,
+      "blue": 61,
+      "winner": 4,
+      "status": "done"
+     },
+     {
+      "red": 5,
+      "blue": 60,
+      "winner": 5,
+      "status": "done"
+     },
+     {
+      "red": 6,
+      "blue": 59,
+      "winner": 6,
+      "status": "done"
+     },
+     {
+      "red": 7,
+      "blue": 58,
+      "winner": 7,
+      "status": "done"
+     },
+     {
+      "red": 8,
+      "blue": 57,
+      "winner": 8,
+      "status": "done"
+     },
+     {
+      "red": 9,
+      "blue": 56,
+      "winner": 9,
+      "status": "done"
+     },
+     {
+      "red": 10,
+      "blue": 55,
+      "winner": 10,
+      "status": "done"
+     },
+     {
+      "red": 11,
+      "blue": 54,
+      "winner": 11,
+      "status": "done"
+     },
+     {
+      "red": 12,
+      "blue": 53,
+      "winner": 12,
+      "status": "done"
+     },
+     {
+      "red": 13,
+      "blue": 52,
+      "winner": 13,
+      "status": "done"
+     },
+     {
+      "red": 14,
+      "blue": 51,
+      "winner": 14,
+      "status": "done"
+     },
+     {
+      "red": 15,
+      "blue": 50,
+      "winner": 15,
+      "status": "done"
+     },
+     {
+      "red": 16,
+      "blue": 49,
+      "winner": 16,
+      "status": "done"
+     },
+     {
+      "red": 17,
+      "blue": 48,
+      "winner": 17,
+      "status": "done"
+     },
+     {
+      "red": 18,
+      "blue": 47,
+      "winner": 18,
+      "status": "done"
+     },
+     {
+      "red": 19,
+      "blue": 46,
+      "winner": 19,
+      "status": "done"
+     },
+     {
+      "red": 20,
+      "blue": 45,
+      "winner": 20,
+      "status": "done"
+     },
+     {
+      "red": 21,
+      "blue": 44,
+      "winner": 21,
+      "status": "done"
+     },
+     {
+      "red": 22,
+      "blue": 43,
+      "winner": 22,
+      "status": "done"
+     },
+     {
+      "red": 23,
+      "blue": 42,
+      "winner": 23,
+      "status": "done"
+     },
+     {
+      "red": 24,
+      "blue": 41,
+      "winner": 24,
+      "status": "done"
+     },
+     {
+      "red": 25,
+      "blue": 40,
+      "winner": 25,
+      "status": "done"
+     },
+     {
+      "red": 26,
+      "blue": 39,
+      "winner": 26,
+      "status": "done"
+     },
+     {
+      "red": 27,
+      "blue": 38,
+      "winner": 27,
+      "status": "done"
+     },
+     {
+      "red": 28,
+      "blue": 37,
+      "winner": 28,
+      "status": "done"
+     },
+     {
+      "red": 29,
+      "blue": 36,
+      "winner": 29,
+      "status": "done"
+     },
+     {
+      "red": 30,
+      "blue": 35,
+      "winner": 30,
+      "status": "done"
+     },
+     {
+      "red": 31,
+      "blue": 34,
+      "winner": 31,
+      "status": "done"
+     },
+     {
+      "red": 32,
+      "blue": 33,
+      "winner": 32,
+      "status": "done"
+     }
+    ]
+   },
+   {
+    "round": 2,
+    "matches": [
+     {
+      "red": 1,
+      "blue": 32,
+      "winner": 1,
+      "status": "done"
+     },
+     {
+      "red": 2,
+      "blue": 31,
+      "winner": 2,
+      "status": "done"
+     },
+     {
+      "red": 3,
+      "blue": 30,
+      "winner": 3,
+      "status": "done"
+     },
+     {
+      "red": 4,
+      "blue": 29,
+      "winner": 4,
+      "status": "done"
+     },
+     {
+      "red": 5,
+      "blue": 28,
+      "winner": 5,
+      "status": "done"
+     },
+     {
+      "red": 6,
+      "blue": 27,
+      "winner": 6,
+      "status": "done"
+     },
+     {
+      "red": 7,
+      "blue": 26,
+      "winner": 7,
+      "status": "done"
+     },
+     {
+      "red": 8,
+      "blue": 25,
+      "winner": 8,
+      "status": "done"
+     },
+     {
+      "red": 9,
+      "blue": 24,
+      "winner": 9,
+      "status": "done"
+     },
+     {
+      "red": 10,
+      "blue": 23,
+      "winner": 10,
+      "status": "done"
+     },
+     {
+      "red": 11,
+      "blue": 22,
+      "winner": 11,
+      "status": "done"
+     },
+     {
+      "red": 12,
+      "blue": 21,
+      "winner": 12,
+      "status": "done"
+     },
+     {
+      "red": 13,
+      "blue": 20,
+      "winner": 13,
+      "status": "done"
+     },
+     {
+      "red": 14,
+      "blue": 19,
+      "winner": 14,
+      "status": "done"
+     },
+     {
+      "red": 15,
+      "blue": 18,
+      "winner": 15,
+      "status": "done"
+     },
+     {
+      "red": 16,
+      "blue": 17,
+      "winner": 16,
+      "status": "done"
+     }
+    ]
+   },
+   {
+    "round": 3,
+    "matches": [
+     {
+      "red": 1,
+      "blue": 16,
+      "winner": 1,
+      "status": "done"
+     },
+     {
+      "red": 2,
+      "blue": 15,
+      "winner": 2,
+      "status": "done"
+     },
+     {
+      "red": 3,
+      "blue": 14,
+      "winner": 3,
+      "status": "done"
+     },
+     {
+      "red": 4,
+      "blue": 13,
+      "winner": 4,
+      "status": "done"
+     },
+     {
+      "red": 5,
+      "blue": 12,
+      "winner": 5,
+      "status": "done"
+     },
+     {
+      "red": 6,
+      "blue": 11,
+      "winner": 6,
+      "status": "done"
+     },
+     {
+      "red": 7,
+      "blue": 10,
+      "winner": 7,
+      "status": "done"
+     },
+     {
+      "red": 8,
+      "blue": 9,
+      "winner": 8,
+      "status": "done"
+     }
+    ]
+   },
+   {
+    "round": 4,
+    "matches": [
+     {
+      "red": 1,
+      "blue": 8,
+      "winner": 1,
+      "status": "done"
+     },
+     {
+      "red": 2,
+      "blue": 7,
+      "winner": 2,
+      "status": "done"
+     },
+     {
+      "red": 3,
+      "blue": 6,
+      "winner": null,
+      "status": "live"
+     },
+     {
+      "red": 4,
+      "blue": 5,
+      "winner": null,
+      "status": "pending"
+     }
+    ]
+   }
+  ]
+ },
+ "pointRules": [
+  {
+   "name": "Улс, аймгийн цолтой бөхийн барилдаан",
+   "participationBonus": 50,
+   "firstPaidRound": 1,
+   "pointsByRoundsWon": {
+    "1": 50,
+    "2": 100,
+    "3": 200,
+    "4": 300,
+    "5": 400,
+    "6": 600,
+    "7": 1000,
+    "8": 1500,
+    "9": 2000,
+    "10": 2500
+   },
+   "totalByRoundsWon": {
+    "1": 100,
+    "2": 150,
+    "3": 250,
+    "4": 350,
+    "5": 450,
+    "6": 650,
+    "7": 1050,
+    "8": 1550,
+    "9": 2050,
+    "10": 2550
+   }
+  },
+  {
+   "name": "Аймаг, цэргийн цолтой бөхийн барилдаан",
+   "participationBonus": 50,
+   "firstPaidRound": 1,
+   "pointsByRoundsWon": {
+    "1": 50,
+    "2": 100,
+    "3": 200,
+    "4": 300,
+    "5": 400,
+    "6": 500,
+    "7": 600,
+    "8": 1000,
+    "9": 1500,
+    "10": 2000
+   },
+   "totalByRoundsWon": {
+    "1": 100,
+    "2": 150,
+    "3": 250,
+    "4": 350,
+    "5": 450,
+    "6": 550,
+    "7": 650,
+    "8": 1050,
+    "9": 1550,
+    "10": 2050
+   }
+  },
+  {
+   "name": "Аймгийн начин, харцага цолтой бөхийн барилдаан",
+   "participationBonus": 40,
+   "firstPaidRound": 1,
+   "pointsByRoundsWon": {
+    "1": 40,
+    "2": 75,
+    "3": 150,
+    "4": 225,
+    "5": 300,
+    "6": 375,
+    "7": 450,
+    "8": 750
+   },
+   "totalByRoundsWon": {
+    "1": 80,
+    "2": 115,
+    "3": 190,
+    "4": 265,
+    "5": 340,
+    "6": 415,
+    "7": 490,
+    "8": 790
+   }
+  },
+  {
+   "name": "Сумын цолтой бөхийн барилдаан",
+   "participationBonus": 0,
+   "firstPaidRound": 4,
+   "pointsByRoundsWon": {
+    "4": 30,
+    "5": 60,
+    "6": 120,
+    "7": 180,
+    "8": 240,
+    "9": 300,
+    "10": 400
+   },
+   "totalByRoundsWon": {
+    "4": 30,
+    "5": 60,
+    "6": 120,
+    "7": 180,
+    "8": 240,
+    "9": 300,
+    "10": 400
+   }
+  }
+ ],
+ "importedPoints": [
+  {
+   "date": "11-14",
+   "points": {
+    "1": 1050,
+    "2": 1050,
+    "3": 350,
+    "4": 250,
+    "5": 450,
+    "6": 450,
+    "7": 150,
+    "8": 650,
+    "9": 100,
+    "10": 350,
+    "11": 250,
+    "14": 150
+   }
+  },
+  {
+   "date": "11-28",
+   "points": {
+    "1": 450,
+    "2": 650,
+    "3": 650,
+    "4": 450,
+    "5": 650,
+    "6": 250,
+    "7": 350,
+    "8": 1050,
+    "9": 150,
+    "10": 150,
+    "11": 250,
+    "14": 250
+   }
+  },
+  {
+   "date": "12-06",
+   "points": {
+    "1": 650,
+    "2": 1050,
+    "3": 650,
+    "4": 350,
+    "5": 350,
+    "6": 450,
+    "7": 250,
+    "8": 450,
+    "9": 250,
+    "10": 250,
+    "11": 350,
+    "14": 150
+   }
+  },
+  {
+   "date": "12-13",
+   "points": {
+    "1": 650,
+    "2": 1550,
+    "3": 450,
+    "4": 650,
+    "5": 650,
+    "6": 350,
+    "7": 650,
+    "8": 1050,
+    "9": 150,
+    "10": 250,
+    "11": 250,
+    "14": 450
+   }
+  }
+ ],
+ "expectedRanking": [
+  {
+   "rank": 1,
+   "no": 2,
+   "name": "Д.Тэнгисболд",
+   "total": 4300
+  },
+  {
+   "rank": 2,
+   "no": 8,
+   "name": "Л.Нарансүх",
+   "total": 3200
+  },
+  {
+   "rank": 3,
+   "no": 1,
+   "name": "Г.Сүлдбаатар",
+   "total": 2800
+  },
+  {
+   "rank": 4,
+   "no": 5,
+   "name": "О.Ундрахбилэг",
+   "total": 2100
+  },
+  {
+   "rank": 4,
+   "no": 3,
+   "name": "Э.Мөнгөнхүү",
+   "total": 2100
+  },
+  {
+   "rank": 6,
+   "no": 4,
+   "name": "Ж.Хасбаатар",
+   "total": 1700
+  },
+  {
+   "rank": 7,
+   "no": 6,
+   "name": "С.Бүргэдхүү",
+   "total": 1500
+  },
+  {
+   "rank": 8,
+   "no": 7,
+   "name": "Т.Чулуунхүү",
+   "total": 1400
+  },
+  {
+   "rank": 9,
+   "no": 11,
+   "name": "Б.Энхмандах",
+   "total": 1100
+  },
+  {
+   "rank": 10,
+   "no": 14,
+   "name": "Р.Гантигхүү",
+   "total": 1000
+  },
+  {
+   "rank": 10,
+   "no": 10,
+   "name": "Ц.Батсүлд",
+   "total": 1000
+  },
+  {
+   "rank": 12,
+   "no": 9,
+   "name": "Х.Отгонтөгс",
+   "total": 650
+  }
+ ]
+}
