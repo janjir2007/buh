@@ -12,6 +12,7 @@ import '../../widgets/icons.dart';
 import '../../widgets/matches.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
+import 'wrestler_screen.dart';
 
 /// Нүүр. Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
 class HomeScreen extends StatelessWidget {
@@ -96,7 +97,7 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
         SectionHead('Сүүлийн түрүү бөх', link: 'Бүх дүн', onLink: () => state.goMatches(results: true)),
         Tap(
-          onTap: () => state.goTab(AppState.wrestlersTab),
+          onTap: () => WrestlerScreen.open(context, champion.wrestler),
           color: C.paleGold,
           radius: 18,
           child: Padding(
@@ -329,7 +330,7 @@ class _TopWrestler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tap(
-    onTap: () => AppScope.read(context).goTab(AppState.wrestlersTab),
+    onTap: () => WrestlerScreen.open(context, row.wrestler),
     child: Column(
       children: [
         Stack(
@@ -378,7 +379,7 @@ class _FollowedRow extends StatelessWidget {
       _ => ('${f.round}-р даваанд', C.mute),
     };
     return Tap(
-      onTap: () => AppScope.read(context).goTab(AppState.wrestlersTab),
+      onTap: () => WrestlerScreen.open(context, f.wrestler),
       child: Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 4),
         child: Row(

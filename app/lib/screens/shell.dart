@@ -5,12 +5,10 @@ import '../models.dart';
 import '../poller.dart';
 import '../state.dart';
 import '../theme.dart';
-import '../widgets/icons.dart';
-import '../widgets/ui.dart';
+import '../widgets/nav_bar.dart';
 import 'fan/home_screen.dart';
 import 'fan/matches_screen.dart';
-
-const _tabs = [(Ic.home, 'Нүүр'), (Ic.play, 'Барилдаан'), (Ic.person, 'Бөхчүүд'), (Ic.podium, 'Чансаа')];
+import 'fan/wrestlers_screen.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -51,68 +49,21 @@ class _ShellState extends State<Shell> {
           body: IndexedStack(
             index: state.tab,
             children: [
-              SafeArea(bottom: false, child: HomeScreen(_home)),
-              MatchesScreen(_home, active: front && matches),
-              for (final (_, label) in _tabs.skip(2)) SoonView(label),
+              for (final (i, page) in [
+                SafeArea(bottom: false, child: HomeScreen(_home)),
+                MatchesScreen(_home, active: front && matches),
+                SafeArea(bottom: false, child: WrestlersScreen(active: state.tab == AppState.wrestlersTab)),
+                const SoonView('Чансаа'),
+              ].indexed)
+                // Харагдахгүй таб дээр анимаци, барилдааны цаг зогсоно
+                TickerMode(enabled: i == state.tab, child: page),
             ],
           ),
-          bottomNavigationBar: _NavBar(tab: state.tab, onTap: state.goTab),
+          bottomNavigationBar: NavBar(tab: state.tab, onTap: state.goTab),
         ),
       ),
     );
   }
-}
-
-class _NavBar extends StatelessWidget {
-  final int tab;
-  final void Function(int) onTap;
-  const _NavBar({required this.tab, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: C.line)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 75,
-        child: Row(
-          children: [
-            for (final (i, (icon, label)) in _tabs.indexed)
-              Expanded(
-                child: Semantics(
-                  selected: i == tab,
-                  child: Tap(
-                    onTap: () => onTap(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AppIcon(icon, color: i == tab ? C.red : C.mute),
-                        const SizedBox(height: 3),
-                        // 360 өргөнд, том үсэгтэй ч бүтэн багтана
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              style: ts(14, weight: w600, color: i == tab ? C.red : C.mute),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// Дараагийн алхамд хийгдэх таб

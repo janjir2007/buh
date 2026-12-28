@@ -10,12 +10,16 @@ DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v)?.toUtc() : null
 class WrestlerCard {
   final int id;
   final String name, title, aimag;
+
+  /// sum | aimag | uls, цолгүй бол хоосон
+  final String level;
   final String? photo;
 
   WrestlerCard(Json j)
     : id = _i(j['id']),
       name = _s(j['name']),
       title = _s(asJson(j['title'])['name']),
+      level = _s(asJson(j['title'])['level']),
       aimag = _s(j['aimag']),
       photo = j['photo'] as String?;
 
@@ -134,9 +138,55 @@ class Followed {
   final String? state;
   final int round, wins;
 
+  /// Дөнгөж дагасан: байдал нь дараагийн ачаалалд ирнэ
+  Followed.now(this.wrestler) : state = null, round = 0, wins = 0;
+
   Followed(Json j)
     : wrestler = WrestlerCard(j),
       state = asJson(j['now'])['state'] as String?,
       round = _i(asJson(j['now'])['round']),
       wins = _i(asJson(j['now'])['wins']);
+}
+
+/// Бөхийн хуудас: GET /wrestlers/:id
+class WrestlerPage {
+  final WrestlerCard card;
+  final String sum, club, committee, lastDate;
+  final int? birthYear, age, height, weight;
+
+  /// Дүнтэй сүүлийн жил
+  final int seasonYear, bouts, wins, losses;
+  final List<Naadam> naadam;
+  final List<({int year, String title})> titles;
+  final List<({int round, WrestlerCard opponent})> beatenToday;
+
+  /// Явагдаж буй тэмцээнд орсон
+  final bool inLive;
+
+  WrestlerPage(Json j)
+    : card = WrestlerCard(j),
+      sum = _s(j['sum']),
+      club = _s(j['club']),
+      committee = _s(j['sportsCommittee']),
+      lastDate = _s(j['lastDate']),
+      birthYear = j['birthYear'] as int?,
+      age = j['age'] as int?,
+      height = (j['height'] as num?)?.round(),
+      weight = (j['weight'] as num?)?.round(),
+      seasonYear = _i(asJson(j['season'])['year']),
+      bouts = _i(asJson(j['season'])['bouts']),
+      wins = _i(asJson(j['season'])['wins']),
+      losses = _i(asJson(j['season'])['losses']),
+      naadam = asList(j['naadam'], Naadam.new),
+      titles = asList(j['titles'], (t) => (year: _i(t['year']), title: _s(asJson(t['title'])['name']))),
+      beatenToday = asList(j['beatenToday'], (b) => (round: _i(b['round']), opponent: WrestlerCard(asJson(b['opponent'])))),
+      inLive = j['now'] is Map;
+}
+
+class Naadam {
+  final int year, rounds;
+
+  /// Тэр жил хүртсэн улсын цол
+  final String? title;
+  Naadam(Json j) : year = _i(j['year']), rounds = _i(j['rounds']), title = asJson(j['title'])['name'] as String?;
 }

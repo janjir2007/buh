@@ -24,8 +24,8 @@ class AppState extends ChangeNotifier {
   List<Followed> follows = const [];
   Set<int> reminders = const {};
 
-  /// Сануулга өөрчлөх бүрд нэмэгдэнэ: түүнээс өмнө илгээсэн жагсаалтын хариуг хаяна
-  int _remindersVersion = 0;
+  /// Дагах, сануулга өөрчлөх бүрд нэмэгдэнэ: түүнээс өмнө илгээсэн жагсаалтын хариуг хаяна
+  int _mineVersion = 0;
 
   /// Зөвхөн хадгалсан token-г уншина (сүлжээгүй), тиймээс апп шууд нээгдэнэ
   Future<void> start() => api.loadToken();
@@ -42,28 +42,59 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Дагадаг бөх, сануулга. Алдаа гарвал өмнөх нь хэвээр, [mineError]-т.
+  Future<void> loadMine() => _loadMine();
+
+  bool mineLoaded = false;
+  ApiException? mineError;
+
   Future<void> _loadMine() async {
     final sent = api.token;
     if (sent == null) return;
-    final version = _remindersVersion;
+    final version = _mineVersion;
     try {
       final [f, r] = await Future.wait([api.get('/me/follows'), api.get('/me/reminders')]);
       if (api.token != sent) return; // хүлээх зуур гарсан эсвэл өөр хүн нэвтэрсэн
-      follows = asList(f, Followed.new);
-      if (version == _remindersVersion) {
+      mineError = null;
+      mineLoaded = true;
+      if (version == _mineVersion) {
+        follows = asList(f, Followed.new);
         reminders = asList(r, (j) => Tournament(asJson(j['tournament'])).id).toSet();
       }
+    } on ApiException catch (e) {
+      if (api.token != sent) return;
+      mineError = e;
+    }
+    notifyListeners();
+  }
+
+  bool isFollowing(int wrestlerId) => follows.any((f) => f.wrestler.id == wrestlerId);
+
+  /// Товч шууд солигдоно, сервер хүлээж аваагүй бол буцна
+  Future<void> setFollow(WrestlerCard w, bool on) async {
+    final token = api.token;
+    void show(bool on) {
+      _mineVersion++;
+      final rest = follows.where((f) => f.wrestler.id != w.id);
+      follows = on ? (isFollowing(w.id) ? follows : [...rest, Followed.now(w)]) : rest.toList();
       notifyListeners();
+    }
+
+    show(on);
+    try {
+      on ? await api.put('/me/follows/${w.id}') : await api.delete('/me/follows/${w.id}');
+      _mineVersion++;
     } on ApiException {
-      // Өмнөх нь хэвээр
+      if (api.token == token) show(!on);
+      rethrow;
     }
   }
 
   Future<void> setReminder(int tournamentId, bool on) async {
     final path = '/me/reminders/$tournamentId';
-    _remindersVersion++;
+    _mineVersion++;
     on ? await api.put(path) : await api.delete(path);
-    _remindersVersion++;
+    _mineVersion++;
     reminders = on ? {...reminders, tournamentId} : ({...reminders}..remove(tournamentId));
     notifyListeners();
   }
@@ -91,7 +122,9 @@ class AppState extends ChangeNotifier {
   void _clearMine() {
     follows = const [];
     reminders = const {};
-    _remindersVersion++;
+    mineLoaded = false;
+    mineError = null;
+    _mineVersion++;
   }
 
   void _onUnauthorized() {

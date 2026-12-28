@@ -24,7 +24,7 @@ Object.assign(process.env, {
   JWT_SECRET: crypto.randomBytes(32).toString("hex"),
   ADMIN_USERNAME: "e2e-owner",
   ADMIN_PASSWORD: need("E2E_OWNER_PASSWORD"),
-  DEMO_PASSWORD: crypto.randomBytes(18).toString("base64url"),
+  DEMO_PASSWORD: process.env.E2E_DEMO_PASSWORD || crypto.randomBytes(18).toString("base64url"),
 });
 
 const backend = path.join(__dirname, "..", "..", "backend", "src");

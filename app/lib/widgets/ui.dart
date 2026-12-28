@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../config.dart';
 import '../models.dart';
+import '../paged.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'icons.dart';
@@ -148,11 +151,13 @@ class BigButton extends StatelessWidget {
 class OneLine extends StatelessWidget {
   final String text;
   final TextStyle style;
-  const OneLine(this.text, {super.key, required this.style});
+  final Alignment align;
+  const OneLine(this.text, {super.key, required this.style, this.align = Alignment.center});
 
   @override
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
+    alignment: align,
     child: Text(text, maxLines: 1, softWrap: false, style: style),
   );
 }
@@ -378,6 +383,47 @@ class NoteBox extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Хуудаслалттай жагсаалт: сүүлчийн мөрөнд ойртоход дараагийн хуудас. Доошоо чирвэл шинэчилнэ.
+class PagedList<T> extends StatelessWidget {
+  final Paged<T> list;
+  final EdgeInsets padding;
+  final Widget Function(T) row;
+  final List<Widget> head;
+  const PagedList({super.key, required this.list, required this.padding, required this.row, this.head = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = list.items!;
+    // Алдаа дараагийн хуудсанд гарсан бол доор, шинэчлэхэд гарсан бол дээр
+    final failedNext = list.error != null && list.failedPage > 1;
+    return RefreshIndicator(
+      onRefresh: () => list.reload(keep: true),
+      child: ListView.builder(
+        padding: padding,
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        itemCount: head.length + 1 + items.length + 1,
+        itemBuilder: (_, i) {
+          if (i < head.length) return head[i];
+          i -= head.length + 1;
+          if (i < 0) return StaleLine(failedNext ? null : list.error);
+          if (i < items.length) {
+            if (i >= items.length - 10 && list.error == null) unawaited(list.next());
+            return row(items[i]);
+          }
+          if (failedNext) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Column(children: [StaleLine(list.error), RetryButton(list.next)]),
+            );
+          }
+          return list.more ? const Padding(padding: EdgeInsets.all(20), child: LoadingView()) : const DemoNote(top: 12);
+        },
+      ),
+    );
+  }
 }
 
 class DemoNote extends StatelessWidget {

@@ -13,6 +13,15 @@ String dateWithDay(String ymd) {
   return d == null ? '' : '${shortDate(ymd)}, ${_weekdays[d.weekday - 1]}';
 }
 
+/// "2027-01-09" → "2027 оны 1-р сарын 9"
+String fullDate(String ymd) {
+  final d = _parse(ymd);
+  return d == null ? '' : '${d.year} оны ${shortDate(ymd)}';
+}
+
+/// Улаанбаатарын өдөр (UTC+8, зуны цаггүй): утасны цагийн бүсээс хамаарахгүй
+String ubDay(DateTime utc) => utc.toUtc().add(const Duration(hours: 8)).toIso8601String().substring(0, 10);
+
 DateTime? _parse(String ymd) => DateTime.tryParse('${ymd}T00:00:00Z');
 
 /// Барилдааны цаг: 8:26, нэг цагаас хойш 1:02:05

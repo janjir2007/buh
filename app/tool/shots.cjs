@@ -97,6 +97,23 @@ async function run(slot, scenario) {
         await save("-end");
         await wheel(-20000);
       }),
+      type: (label, text) => each(async ({ page }) => {
+        const box = page.getByRole("textbox", { name: label }).first();
+        await box.click();
+        await wait(200);
+        await page.keyboard.press("Control+a");
+        await page.keyboard.type(text, { delay: 15 });
+      }),
+      // Demo хэрэглэгчээр апп дотроос нэвтэрнэ (нууц үг нь санамсаргүй, зөвхөн энэ ажиллуулалтад)
+      login: async (phone) => {
+        await ctx.open();
+        await ctx.tap("Нэвтрэх");
+        await wait(600);
+        await ctx.type("Утасны дугаар", phone);
+        await ctx.type("Нууц үг", demoPassword);
+        await ctx.tap("Нэвтрэх");
+        await each(({ page }) => button(page, "Миний хуудас").waitFor());
+      },
       offline: (on) => each(({ context }) => context.setOffline(on)),
       block: () => each(({ page }) => page.route(`${API}/**`, (r) => r.abort())),
       hang: () => each(({ page }) => page.route(`${API}/**`, () => {})),

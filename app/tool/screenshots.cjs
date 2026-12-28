@@ -124,6 +124,59 @@ const PARTS = {
     await compare("20-now-match-on", 1, 1);
     await compare("22-results-round-3", 1, 2);
   }],
+
+  wrestlers: [12, async ({ home, open, tap, shot, each, wait, block, hang, unblock, offline, login, type, reply, compare }) => {
+    const list = async () => {
+      await open();
+      await tap("Бөхчүүд");
+      await wait(700);
+    };
+    await login("88110001");
+    await list();
+    await shot("40-wrestlers", { rest: true });
+    await type("Бөхийн нэр, аймгаар хайх", "батс");
+    await wait(900);
+    await shot("41-wrestlers-search");
+    await type("Бөхийн нэр, аймгаар хайх", "йййй");
+    await wait(900);
+    await shot("42-wrestlers-none");
+    await tap("Бүх бөхийг харах");
+    await wait(600);
+    await tap("Дагасан");
+    await wait(600);
+    await shot("43-wrestlers-followed");
+    await tap("Бүгд");
+
+    const w = (await home()).ranking.top[0].wrestler;
+    const openW = async () => {
+      await each(({ page }) => page.getByRole("button", { name: new RegExp(`^${w.name}\\s`) }).first().click());
+      await wait(900);
+    };
+    await openW();
+    await shot("44-wrestler-record", { rest: true });
+    await tap("Намтар");
+    await shot("45-wrestler-bio", { rest: true });
+    await offline(true);
+    await wait(300);
+    await tap("Амжилт");
+    await wait(15500);
+    await shot("46-wrestler-offline-line");
+    await offline(false);
+    await reply(`/wrestlers/${w.id}`, { ...w, season: { year: 2026, bouts: 0, wins: 0, losses: 0 } });
+    await list();
+    await openW();
+    await shot("47-wrestler-empty");
+    await block();
+    await list();
+    await shot("48-wrestlers-no-internet");
+    await unblock();
+    await hang();
+    await list();
+    await shot("49-wrestlers-loading");
+    await compare("40-wrestlers", 1, 3);
+    await compare("44-wrestler-record", 2, 0);
+    await compare("45-wrestler-bio", 3, 1);
+  }],
 };
 
 (async () => {

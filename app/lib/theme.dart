@@ -11,6 +11,7 @@ class C {
   static const paleBlue = Color(0xFFEEF1FB);
   static const card = Color(0xFFF3F5FC);
   static const soft = Color(0xFFE3E7F4);
+  static const track = Color(0xFFD9DFF0);
   static const line = Color(0xFFD9DDEC);
   static const ink = Color(0xFF10173A);
   static const mute = Color(0xFF545C80);
