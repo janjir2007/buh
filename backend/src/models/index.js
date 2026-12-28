@@ -6,7 +6,7 @@ const wrestlers = require('./wrestlers');
 const tournaments = require('./tournaments');
 const requests = require('./requests');
 
-const { SocialAccount, Follow, NotificationSetting, Notification, AuditLog } = accounts;
+const { SocialAccount, Follow, TournamentReminder, NotificationSetting, Notification, AuditLog } = accounts;
 const { Title, Wrestler, WrestlerTitle, NaadamResult, SeasonRecord } = wrestlers;
 const { PointRule, Tournament, Match, PointEntry } = tournaments;
 const { Entry, RoleRequest, TitleRequest, ProfileChange } = requests;
@@ -20,13 +20,14 @@ const cascade = { onDelete: 'CASCADE' };
 const optional = { onDelete: 'SET NULL', required: false };
 
 // Хэрэглэгч устахад түүний мэдээлэл хамт устна, бөх нь үлдэнэ (userId = null)
-for (const [Model, many] of [[SocialAccount, 'socialAccounts'], [Follow, 'follows'], [Notification, 'notifications'],
+for (const [Model, many] of [[SocialAccount, 'socialAccounts'], [Follow, 'follows'], [TournamentReminder, 'reminders'], [Notification, 'notifications'],
   [NotificationSetting, 'settings'], [RoleRequest, 'roleRequests']]) {
   link(Model, User, 'user', 'userId', { ...cascade, many });
 }
 link(Wrestler, User, 'user', 'userId', optional);
 link(Wrestler, Title, 'title', 'titleId', { required: false });
 
+link(TournamentReminder, Tournament, 'tournament', 'tournamentId', cascade);
 link(Follow, Wrestler, 'wrestler', 'wrestlerId', cascade);
 link(WrestlerTitle, Wrestler, 'wrestler', 'wrestlerId', { ...cascade, many: 'titles' });
 link(WrestlerTitle, Title, 'title', 'titleId');

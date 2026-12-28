@@ -1,0 +1,60 @@
+// Дагасан бөхийн өнөөдрийн ялалтууд: апп "Яллаа!" дэлгэцийг эндээс гаргана
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+const bracket = require('../src/services/bracket');
+const { db, api } = h;
+
+test.before(h.setup);
+test.after(h.teardown);
+test.afterEach(h.realTime);
+
+async function fan() {
+  const phone = h.nextPhone();
+  await api('POST', '/api/app/auth/register/code', { body: { phone } });
+  return (await api('POST', '/api/app/auth/register', { body: { name: 'Үзэгч', phone, password: 'password-1', code: '1234' } })).body.token;
+}
+const follow = (token, w) => api('PUT', `/api/app/me/follows/${w.id}`, { token });
+const wins = async (token) => (await api('GET', '/api/app/me/follows', { token })).body.map((f) => f.wins.map(({ matchId, round, final }) => ({ matchId, round, final })));
+const pending = (t, round) => db.Match.findAll({ where: { tournamentId: t.id, round, status: 'pending' }, order: [['position', 'ASC']] });
+
+test('ялалт бүр барилдааны дугаартай; буцаахад алга болно; финал тэмдэгтэй; дууссан өдөртөө үлдэнэ, маргааш нь алга', async () => {
+  const { t } = await h.tournament({ n: 4 });
+  await h.begin(t.id);
+  const token = await fan();
+  const [a, b] = await pending(t, 1);
+  const hero = await db.Wrestler.findByPk(a.redId);
+  await follow(token, hero);
+  assert.deepEqual(await wins(token), [[]]);
+
+  await bracket.setResult(a.id, hero.id);
+  assert.deepEqual(await wins(token), [[{ matchId: a.id, round: 1, final: false }]]);
+  await bracket.undoResult(a.id);
+  assert.deepEqual(await wins(token), [[]]);
+  await bracket.setResult(a.id, hero.id);
+  await bracket.setResult(b.id, b.redId);
+
+  await t.reload();
+  await t.update({ confirmedRound: 2 });
+  const [last] = await pending(t, 2);
+  await bracket.setResult(last.id, hero.id);
+  const all = [{ matchId: a.id, round: 1, final: false }, { matchId: last.id, round: 2, final: true }];
+  assert.deepEqual(await wins(token), [all]);
+  await bracket.finish(t.id);
+  assert.deepEqual(await wins(token), [all]);
+  const [f] = (await api('GET', '/api/app/me/follows', { token })).body;
+  assert.equal(f.now, null);
+  assert.ok(Date.parse(f.wins[1].finishedAt) >= Date.parse(f.wins[0].finishedAt));
+
+  h.at(new Date(Date.now() + 24 * 3600e3).toISOString());
+  assert.deepEqual(await wins(token), [[]]);
+});
+
+test('чөлөөтэй давсан нь ялалт биш', async () => {
+  const { t, list } = await h.tournament({ n: 3 });
+  await h.begin(t.id);
+  const token = await fan();
+  for (const w of list) await follow(token, w);
+  assert.equal(await db.Match.count({ where: { tournamentId: t.id, bye: true, status: 'done' } }), 1);
+  assert.deepEqual(await wins(token), [[], [], []]);
+});

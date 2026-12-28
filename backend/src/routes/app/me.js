@@ -9,8 +9,9 @@ const { bad } = require('../../services/errors');
 const { removePrivate, withPrivate } = require('../../services/files');
 const { submitRole } = require('../../services/requests');
 const { validate, passwordRule, paginate, findOr404, parseId } = require('../../services/validate');
+const { remindersOf, setReminder } = require('../../services/tournaments');
 const { card } = require('../../services/views');
-const { standings } = require('../../services/wrestlers');
+const { standings, winsToday } = require('../../services/wrestlers');
 const limits = require('../../middleware/limits');
 const upload = require('../../middleware/upload');
 
@@ -72,8 +73,9 @@ router.get('/follows', async (req, res) => {
   const rows = await Follow.findAll({
     where: { userId: req.user.id }, include: [{ association: 'wrestler', include: ['title'] }], order: [['id', 'ASC']],
   });
-  const now = await standings(rows.map((r) => r.wrestlerId));
-  res.json(rows.map((r) => ({ ...card(r.wrestler), now: now.get(r.wrestlerId) ?? null })));
+  const ids = rows.map((r) => r.wrestlerId);
+  const [now, wins] = await Promise.all([standings(ids), winsToday(ids)]);
+  res.json(rows.map((r) => ({ ...card(r.wrestler), now: now.get(r.wrestlerId) ?? null, wins: wins.get(r.wrestlerId) })));
 });
 
 router.put('/follows/:wrestlerId', async (req, res) => {
@@ -86,6 +88,10 @@ router.delete('/follows/:wrestlerId', async (req, res) => {
   await Follow.destroy({ where: { userId: req.user.id, wrestlerId: parseId(req.params.wrestlerId) } });
   res.json({ following: false });
 });
+
+router.get('/reminders', async (req, res) => res.json(await remindersOf(req.user.id)));
+router.put('/reminders/:tournamentId', async (req, res) => res.json(await setReminder(req.user.id, parseId(req.params.tournamentId), true)));
+router.delete('/reminders/:tournamentId', async (req, res) => res.json(await setReminder(req.user.id, parseId(req.params.tournamentId), false)));
 
 const settingsView = ({ followedMatch, followedResult, newTournament }) => ({ followedMatch, followedResult, newTournament });
 async function settingsOf(userId) {

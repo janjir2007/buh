@@ -1,0 +1,177 @@
+// screenshots.cjs-ийн суурь: туршилтын backend (өөрийн сантай), вэб сервер, хоёр хэмжээний browser, дизайнтай зэрэгцүүлэх.
+const crypto = require("crypto");
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { execFileSync, spawn } = require("child_process");
+
+const ADMIN = path.join(__dirname, "..", "..", "admin");
+const BACKEND = path.join(__dirname, "..", "..", "backend");
+const ROOT = path.join(__dirname, "..", "build", "web");
+const OUT = path.join(__dirname, "..", "screenshots");
+const REF = path.join(__dirname, "..", "..", "reference", "screens");
+const REFS = { 1: "fan-1-home-live-results-wrestlers", 2: "fan-2-profile-winner-ranking-login", 3: "fan-3-rules-bio-quiethome-mypage" };
+const BUILT_API = "http://localhost:4411"; // flutter build web-ийн API_URL
+const SIZES = [[390, 844], [360, 640]];
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".ttf": "font/ttf" };
+const { chromium } = require(require.resolve("@playwright/test", { paths: [ADMIN] }));
+
+// Хэсэг бүр өөрийн slot-той: өөр сан, өөр порт, тиймээс зэрэг ажиллаж болно
+async function run(slot, scenario) {
+  const API = `http://localhost:${4401 + slot}`;
+  const WEB = `http://localhost:${3461 + slot}`;
+  const DB = `buh_test_e2e_${slot}`;
+  const password = crypto.randomBytes(18).toString("base64url");
+  if (!fs.existsSync(path.join(ROOT, "index.html"))) throw new Error("build/web алга. Эхлээд flutter build web (screenshots.cjs-ийн эхэнд).");
+  fs.mkdirSync(OUT, { recursive: true });
+
+  const script = fs.readFileSync(path.join(ROOT, "main.dart.js"), "utf8").replaceAll(BUILT_API, API);
+  if (!script.includes(API)) throw new Error(`build/web ${BUILT_API} хаягтай биш байна`);
+  const server = http.createServer((req, res) => {
+    let file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(req.url, WEB).pathname)));
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(ROOT, "index.html");
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
+    if (path.basename(file) === "main.dart.js") res.end(script);
+    else fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((resolve) => server.listen(3461 + slot, resolve));
+  const demoPassword = crypto.randomBytes(18).toString("base64url");
+  const backend = spawn(process.execPath, [path.join(ADMIN, "e2e", "start-backend.cjs")], {
+    env: { ...process.env, E2E_SLOT: String(slot), E2E_SHOTS: "1", E2E_OWNER_PASSWORD: password, E2E_STAFF_PASSWORD: password, E2E_DEMO_PASSWORD: demoPassword }, stdio: ["ignore", "ignore", "inherit"],
+  });
+  const browser = await chromium.launch();
+  try {
+    for (let i = 0; !(await fetch(`${API}/api/health`).then((r) => r.ok, () => false)); i++) {
+      if (i > 120) throw new Error("Backend асахгүй байна");
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    let token;
+    const call = async (method, url, body) => {
+      const res = await fetch(API + url, { method, headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && { "Content-Type": "application/json" }) }, body: body && JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(`${method} ${url}: ${JSON.stringify(data)}`);
+      return data;
+    };
+    token = (await call("POST", "/api/admin/login", { username: "e2e-owner", password })).token;
+    const admin = (method, url, body) => call(method, `/api/admin${url}`, body);
+    const home = () => call("GET", "/api/app/home");
+    const outside = new Set();
+    const errors = [];
+    const pages = await Promise.all(SIZES.map(async ([width, height]) => {
+      // Утасны цагийн бүс буруу байсан ч зөв харагдах ёстой
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: "mn-MN", timezoneId: "America/New_York" });
+      const page = await context.newPage();
+      page.setDefaultTimeout(15_000);
+      page.on("request", (r) => /^(http:\/\/localhost|data:|blob:)/.test(r.url()) || outside.add(r.url()));
+      page.on("console", (m) => /EXCEPTION|overflowed/.test(m.text()) && errors.push(`${width}: ${m.text().slice(0, 600)}`));
+      page.on("pageerror", (e) => errors.push(`${width}: ${e.message}`));
+      return { page, context, width, height };
+    }));
+    const each = (fn) => Promise.all(pages.map(fn));
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const button = (page, name, exact = true) => page.getByRole("button", { name, exact }).first();
+    const ctx = {
+      API, admin, home, each, wait, button, demoPassword,
+      open: () => each(async ({ page }) => {
+        await page.goto(WEB);
+        await page.locator("flt-semantics-placeholder").waitFor({ state: "attached", timeout: 60_000 });
+        await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click());
+        await button(page, "Чансаа").waitFor();
+        await wait(1200);
+      }),
+      tap: (name, exact) => each(({ page }) => button(page, name, exact).click()),
+      // rest: доош нь гүйлгэсэн зургийг бас авна
+      shot: (name, { rest = false } = {}) => each(async ({ page, width, height }) => {
+        await page.mouse.move(2, 60); // hover өнгө орохгүй
+        const save = (suffix) => page.screenshot({ path: path.join(OUT, `${width}x${height}-${name}${suffix}.png`) });
+        await wait(450);
+        await save("");
+        if (!rest) return;
+        const wheel = async (dy) => {
+          await page.mouse.move(width / 2, height / 2);
+          await page.mouse.wheel(0, dy);
+          await page.mouse.move(2, 60);
+          await wait(450);
+        };
+        await wheel(6000);
+        await save("-end");
+        await wheel(-20000);
+      }),
+      // Хуудасны доод хэсэг рүү
+      bottom: () => each(async ({ page, width, height }) => {
+        await page.mouse.move(width / 2, height / 2);
+        await page.mouse.wheel(0, 6000);
+        await wait(500);
+      }),
+      // text: бичих зүйл, эсвэл хэмжээ бүрд өөрийг буцаах функц
+      type: (label, text) => each(async ({ page, width }) => {
+        const box = page.getByRole("textbox", { name: label }).filter({ visible: true }).first(); // autofill нь далд талбар нэмдэг
+        await box.click();
+        await wait(200);
+        await page.keyboard.press("Control+a");
+        await page.keyboard.type(typeof text === "function" ? text(width) : text, { delay: 15 });
+      }),
+      // Demo хэрэглэгчээр апп дотроос нэвтэрнэ (нууц үг нь санамсаргүй, зөвхөн энэ ажиллуулалтад)
+      login: async (phone) => {
+        await ctx.open();
+        await ctx.tap("Нэвтрэх");
+        await wait(600);
+        await ctx.type("Утасны дугаар", phone);
+        await ctx.type("Нууц үг", demoPassword);
+        await ctx.tap("Нэвтрэх");
+        await each(({ page }) => button(page, "Бөх нэмэх").waitFor());
+        await ctx.tap("Буцах");
+        await each(({ page }) => button(page, "Миний хуудас").waitFor());
+      },
+      offline: (on) => each(({ context }) => context.setOffline(on)),
+      block: () => each(({ page }) => page.route(`${API}/**`, (r) => r.abort())),
+      hang: () => each(({ page }) => page.route(`${API}/**`, () => {})),
+      unblock: () => each(({ page }) => page.unroute(`${API}/**`)),
+      reply: (url, body) => each(({ page }) => page.route(`${API}/api/app${url}`, (r) => r.fulfill({ json: body, headers: { "Access-Control-Allow-Origin": WEB } }))),
+      // Backend-ийн models дээр шууд код ажиллуулна, зөвхөн энэ slot-ын туршилтын санд
+      db: (code) => execFileSync(process.execPath, ["-e", `
+        const db = require("./src/models");
+        if (db.sequelize.config.database !== "${DB}") throw new Error("буруу сан");
+        (async () => { ${code} })().then(() => db.sequelize.close());
+      `], { cwd: BACKEND, env: { ...process.env, DB_NAME: DB, NODE_ENV: "test", JWT_SECRET: password } }),
+      // Амьд тэмцээнийг дуустал нь: улаан үргэлж ялна
+      playAll: async (id) => {
+        for (;;) {
+          const t = await admin("GET", `/tournaments/${id}?round=current`);
+          if (t.finalDone) return;
+          if (!t.roundConfirmed) await admin("POST", `/tournaments/${id}/confirm-round`, { round: t.currentRound, drawKey: t.drawKey });
+          for (const m of t.rounds[0].matches) if (m.status !== "done") await admin("POST", `/matches/${m.id}/result`, { winnerId: m.red.id });
+        }
+      },
+      // Дуусгаад огноог нь өчигдөр болгоно: тэмцээнгүй өдөр, түрүү бөх нь үлдэнэ
+      quiet: async (id) => {
+        await ctx.playAll(id);
+        await admin("POST", `/tournaments/${id}/finish`);
+        ctx.db(`const day = new Date(Date.now() - 24 * 3600e3);
+          await db.Tournament.update({ date: day.toISOString().slice(0, 10), finishedAt: day }, { where: { id: ${Number(id)} } });`);
+        if ((await home()).state !== "quiet") throw new Error("Тэмцээнгүй өдөр болсонгүй");
+      },
+      // Зүүн нь дизайн (reference/screens/fan-<sheet>, баганын дугаараар), баруун нь апп
+      compare: async (name, sheet, column) => {
+        const context = await browser.newContext({ viewport: { width: 800, height: 844 } });
+        const page = await context.newPage();
+        const data = (f, type) => `data:image/${type};base64,${fs.readFileSync(f).toString("base64")}`;
+        await page.setContent(`<body style="margin:0;display:flex;gap:20px;background:#777">
+          <div style="width:390px;height:844px;background:url(${data(path.join(REF, `${REFS[sheet]}.png`), "webp")}) -${12 + column * 402}px -24px"></div>
+          <img style="width:390px;height:844px" src="${data(path.join(OUT, `390x844-${name}.png`), "png")}"></body>`);
+        await wait(200);
+        await page.screenshot({ path: path.join(OUT, `compare-${name}.png`) });
+        await context.close();
+      },
+    };
+    await scenario(ctx);
+    if (outside.size) throw new Error(`Гадаад хаяг дуудсан: ${[...outside].join(", ")}`);
+    if (errors.length) throw new Error(errors.join("\n"));
+  } finally {
+    await browser.close();
+    server.close();
+    backend.kill();
+  }
+}
+
+module.exports = { run };

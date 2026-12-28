@@ -1,4 +1,5 @@
-const { sequelize } = require('./models');
+const { sequelize, Title } = require('./models');
+const { titles } = require('./data/seedData');
 
 // Нэг зүйлд зэрэг хоёр хүлээгдэж буй хүсэлт байхгүй
 const PENDING_UNIQUE = {
@@ -31,6 +32,12 @@ async function migrate({ force = false } = {}) {
   await sequelize.query(`UPDATE tournaments t SET confirmed_round = t.current_round - CASE WHEN EXISTS (
       SELECT 1 FROM matches m WHERE m.tournament_id = t.id AND m.round = t.current_round AND NOT m.bye AND m.status <> 'pending'
     ) THEN 0 ELSE 1 END WHERE t.confirmed_round = 0 AND t.current_round > 0`);
+  // Цолны жагсаалтад дутуу байсан Улсын аварга. Хоосон санд seed нэмнэ.
+  const lion = await Title.findOne({ where: { name: 'Улсын арслан' } });
+  if (lion) {
+    const { name, ...rest } = titles.find((t) => t.name === 'Улсын аварга');
+    await Title.findOrCreate({ where: { name }, defaults: { ...rest, order: lion.order + 10 } });
+  }
   for (const [name, [table, rule]] of Object.entries(CHECKS)) {
     await sequelize.query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${name}`);
     await sequelize.query(`ALTER TABLE ${table} ADD CONSTRAINT ${name} CHECK (${rule})`);

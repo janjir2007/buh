@@ -1,9 +1,9 @@
 const { Op } = require('sequelize');
-const { Entry, Match, PointRule, Tournament } = require('../models');
+const { Entry, Match, PointRule, Tournament, TournamentReminder } = require('../models');
 const { MAX_TOURNAMENT_SIZE } = require('../config/constants');
 const { drawKey, hasStarted, lockTournament } = require('./bracket');
 const { approvedCount } = require('./requests');
-const { matchView, tournamentView } = require('./views');
+const { card, matchView, tournamentView } = require('./views');
 const { bad, conflict, notFound } = require('./errors');
 const { today } = require('./dates');
 const { validate } = require('./validate');
@@ -13,6 +13,7 @@ const tx = require('./tx');
 const sides = ['red', 'blue'].map((association) => ({ association, include: ['title'] }));
 const withChampion = [{ association: 'champion', include: ['title'] }];
 const PUBLIC = { [Op.ne]: 'draft' };
+const UPCOMING = ['registration', 'closed'];
 
 const schema = {
   name: { label: 'Тэмцээний нэр', required: true, max: 120 },
@@ -81,6 +82,7 @@ function transition(id, action, admin) {
     if (!from.includes(t.status)) throw conflict('Тэмцээний одоогийн төлөвт энэ үйлдлийг хийх боломжгүй.');
     // Дахин нээвэл хийсэн оноолт хүчингүй
     if (action === 'reopen') await Match.destroy({ where: { tournamentId: id }, transaction });
+    if (action === 'cancel') await TournamentReminder.destroy({ where: { tournamentId: id }, transaction });
     await t.update({ status: to }, { transaction });
     await audit(admin, action, 'tournament', id, {}, transaction);
     return t;
@@ -94,6 +96,29 @@ function remove(id, admin) {
     await t.destroy({ transaction });
     await audit(admin, 'delete', 'tournament', id, { name: t.name }, transaction);
   });
+}
+
+// Сануулга асаах, унтраах. Асаахдаа тэмцээнийг түгжинэ: яг тэр үед цуцлагдвал сануулга үлдэхгүй.
+function setReminder(userId, tournamentId, on) {
+  return tx(null, async (transaction) => {
+    if (on) {
+      const t = await lockTournament(tournamentId, transaction);
+      if (t.status === 'draft') throw notFound('Тэмцээн олдсонгүй.');
+      if (!UPCOMING.includes(t.status) || t.date < today()) throw conflict('Энэ тэмцээнд сануулга тавих боломжгүй.');
+      await TournamentReminder.bulkCreate([{ userId, tournamentId }], { ignoreDuplicates: true, transaction });
+    } else {
+      await TournamentReminder.destroy({ where: { userId, tournamentId }, transaction });
+    }
+    return { on };
+  });
+}
+
+async function remindersOf(userId) {
+  const rows = await TournamentReminder.findAll({
+    where: { userId }, include: [{ association: 'tournament', where: { status: UPCOMING, date: { [Op.gte]: today() } } }],
+    order: [[{ model: Tournament, as: 'tournament' }, 'date', 'ASC'], ['id', 'ASC']],
+  });
+  return rows.map(({ tournament: t }) => ({ tournament: { id: t.id, name: t.name, date: t.date } }));
 }
 
 const matchesOf = (tournamentId, where = {}) => Match.findAll({
@@ -140,6 +165,7 @@ async function publicProgress(t, asked) {
   const current = visible.filter((m) => m.round === shown);
   // Цуцлагдсан тэмцээнд "одоо барилдаж байна" гэж харуулахгүй
   const pick = (status) => (t.status === 'live' ? current.filter((m) => m.status === status) : []);
+  const finalMatch = t.status === 'live' && current.length === 1 && isDone(current[0]) ? current[0] : null;
   const live = pick('live');
   const pending = pick('pending');
   const next = pending.slice(0, SHORT);
@@ -153,6 +179,8 @@ async function publicProgress(t, asked) {
     live: views(live),
     next: views(next),
     lastResults: views(last),
+    // Финал дууссан: ажилтан "Тэмцээн дуусгах" дарахаас өмнө ч ялагчийг харуулна
+    finalWinner: t.champion ? card(t.champion) : finalMatch && card((await Match.findByPk(finalMatch.id, { include: [{ association: 'winner', include: ['title'] }] })).winner),
     ...(asked !== undefined && {
       rounds: roundsOf(visible),
       round: round ? { ...roundsOf(listed)[0], matches: views(listed) } : null,
@@ -188,12 +216,20 @@ async function withCounts(list) {
   return list.map((t) => ({ ...tournamentView(t), registered: rows.filter((r) => r.tournamentId === t.id).length }));
 }
 
-const liveTournament = () => Tournament.findOne({ where: { status: 'live' }, include: withChampion, order: [['startedAt', 'DESC']] });
+// Нүүрний тэмцээн: явагдаж буй, эсвэл өнөөдөр дууссан (түрүү бөхийг тэр өдөртөө харуулна)
+async function homeTournament() {
+  const live = await Tournament.findOne({ where: { status: 'live' }, include: withChampion, order: [['startedAt', 'DESC']] });
+  if (live) return live;
+  const last = await Tournament.findOne({
+    where: { status: 'finished', finishedAt: { [Op.ne]: null } }, include: withChampion, order: [['finishedAt', 'DESC']],
+  });
+  return last && today(last.finishedAt) === today() ? last : null;
+}
 
 const upcoming = () => Tournament.findAll({
-  where: { status: ['registration', 'closed'], date: { [Op.gte]: today() } }, order: [['date', 'ASC'], ['id', 'ASC']],
+  where: { status: UPCOMING, date: { [Op.gte]: today() } }, order: [['date', 'ASC'], ['id', 'ASC']],
 });
 
 module.exports = {
-  PUBLIC, sides, withChampion, ACTIONS, create, update, transition, remove, matchesOf, publicProgress, adminProgress, withCounts, liveTournament, upcoming,
+  PUBLIC, sides, withChampion, ACTIONS, create, update, transition, remove, matchesOf, publicProgress, adminProgress, withCounts, homeTournament, upcoming, setReminder, remindersOf,
 };

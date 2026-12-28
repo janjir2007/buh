@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { Match, NaadamResult, Title, WrestlerTitle } = require('../models');
+const { clock, today } = require('./dates');
 const { card, titleView } = require('./views');
 const { sides } = require('./tournaments');
 
@@ -24,7 +25,8 @@ async function bouts(id, { limit = 10, tournamentId } = {}) {
   return rows.map(bout(id));
 }
 
-// Явагдаж буй тэмцээн дэх байдал: Map(id → { state, round, tournamentId }).
+// Явагдаж буй тэмцээн дэх байдал: Map(id → { state, round, tournamentId, wins }).
+// wins: энэ тэмцээнд хэдэн бөх хаясан (чөлөөтэй давсан орохгүй).
 // live = барилдаж байна, next = дараагийн барилдаан нь тодорсон, advanced = давсан, өрсөлдөгч тодроогүй, out = хасагдсан
 async function standings(ids) {
   const rows = await Match.findAll({
@@ -39,8 +41,33 @@ async function standings(ids) {
       if (!ids.includes(id)) continue;
       const won = m.winnerId === id;
       const state = m.status === 'live' ? 'live' : m.status === 'pending' ? 'next' : won ? 'advanced' : 'out';
-      out.set(id, { state, round: state === 'advanced' ? m.round + 1 : m.round, tournamentId: m.tournamentId });
+      const before = out.get(id);
+      const sameCup = before?.tournamentId === m.tournamentId;
+      out.set(id, { state, round: state === 'advanced' ? m.round + 1 : m.round, tournamentId: m.tournamentId, wins: (sameCup ? before.wins : 0) + (won && !m.bye ? 1 : 0) });
     }
+  }
+  return out;
+}
+
+// Өнөөдрийн ялалтууд: Map(id → [{ matchId, round, final, finishedAt }]), эрт нь эхэндээ. Чөлөөтэй давсан орохгүй.
+// Апп шинэ ялалт, буцаасан дүнг matchId-аар ялгана. Дууссан тэмцээнийх тэр өдөртөө үлдэнэ (финалын ялалт алдагдахгүй).
+async function winsToday(ids) {
+  const out = new Map(ids.map((id) => [id, []]));
+  const dayAgo = new Date(clock.now().getTime() - 24 * 3600 * 1000);
+  const rows = (await Match.findAll({
+    where: { winnerId: ids, status: 'done', bye: false },
+    include: [{
+      association: 'tournament', attributes: ['status', 'finishedAt'],
+      where: { [Op.or]: [{ status: 'live' }, { status: 'finished', finishedAt: { [Op.gt]: dayAgo } }] },
+    }],
+    order: [['tournamentId', 'ASC'], ['round', 'ASC']],
+  })).filter((m) => m.tournament.status === 'live' || today(m.tournament.finishedAt) === today());
+  if (!rows.length) return out;
+  // Ганц барилдаантай даваа = финал
+  const sizes = await Match.count({ where: { tournamentId: [...new Set(rows.map((m) => m.tournamentId))] }, group: ['tournamentId', 'round'] });
+  const single = new Set(sizes.filter((s) => Number(s.count) === 1).map((s) => `${s.tournamentId}:${s.round}`));
+  for (const m of rows) {
+    out.get(m.winnerId).push({ matchId: m.id, round: m.round, final: single.has(`${m.tournamentId}:${m.round}`), finishedAt: m.finishedAt });
   }
   return out;
 }
@@ -63,4 +90,4 @@ async function nextTitle(wrestler) {
   return { ...titleView(t), requirement: t.requirement, naadamRounds: t.naadamRounds, bestNaadamRounds: best ?? null };
 }
 
-module.exports = { bouts, standings, titlesOf, naadamOf, nextTitle };
+module.exports = { bouts, standings, winsToday, titlesOf, naadamOf, nextTitle };

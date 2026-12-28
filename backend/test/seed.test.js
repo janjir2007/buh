@@ -4,6 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const h = require('./helpers');
 const seed = require('../src/seed');
+const migrate = require('../src/migrate');
 const { configError } = require('../src/config/env');
 
 const DAY = '2026-12-28T04:00:00Z';
@@ -28,17 +29,17 @@ const login = async (phone) => (await h.api('POST', '/api/app/auth/login', { bod
 const plain = (items) => items.map((r) => `${r.rank} ${r.wrestler?.name ?? r.name} ${r.total}`).sort();
 
 test('чансаа expectedRanking-тай яг таарна (4, 4, 6)', async () => {
-  const r = await get('/api/app/ranking');
+  const r = await get('/api/app/ranking?limit=100');
   assert.equal(r.year, 2026);
   assert.deepEqual(plain(r.items), plain(h.demo.expectedRanking));
-  const uls = await get('/api/app/ranking?level=uls');
+  const uls = await get('/api/app/ranking?level=uls&limit=100');
   assert.ok(uls.items.every((x) => x.wrestler.title.level === 'uls'));
   assert.equal(uls.items[0].rank, 1);
 });
 
 test('1-р сарын 1: чансаа, нүүр, бөхийн хуудас, миний амжилт бүгд 2026 хэвээр', async () => {
   h.at('2027-01-01T04:00:00Z');
-  const r = await get('/api/app/ranking');
+  const r = await get('/api/app/ranking?limit=100');
   assert.deepEqual([r.year, r.currentYear], [2026, 2027]);
   assert.deepEqual(plain(r.items), plain(h.demo.expectedRanking));
   assert.deepEqual((await get('/api/app/home')).ranking.year, 2026);
@@ -74,6 +75,8 @@ test('бөхийн хуудас дизайнтай таарна', async () => {
 test('нүүр: амьд тэмцээн, дараагийнх', async () => {
   const home = await get('/api/app/home');
   assert.equal(home.state, 'live');
+  assert.equal(home.serverTime, new Date(DAY).toISOString());
+  assert.equal(home.live.finalWinner, null);
   assert.equal(home.live.remaining, 6);
   assert.deepEqual(home.live.live.map((m) => [m.red.name, m.blue.name]), [['Э.Мөнгөнхүү', 'С.Бүргэдхүү']]);
   assert.deepEqual(home.live.next.map((m) => [m.red.name, m.blue.name]), [['Ж.Хасбаатар', 'О.Ундрахбилэг']]);
@@ -116,7 +119,7 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   const hidden = await get(`/api/app/tournaments/${id}`);
   assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.round.round, hidden.next.length, hidden.remaining], [5, false, 4, 4, 0, 4]);
   assert.equal((await get('/api/app/home')).live.next.length, 0);
-  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id });
+  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id, wins: 4 });
 
   const post = (action, body) => h.api('POST', `/api/admin/tournaments/${id}/${action}`, { token: admin, body });
   const draw = (await h.api('GET', `/api/admin/tournaments/${id}?round=current`, { token: admin })).body;
@@ -138,6 +141,40 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   assert.equal((await win(home.match.id, home.match.opponent.id)).status, 200);
   home = await get('/api/app/bukh/home', token);
   assert.deepEqual([home.state, home.beatenToday.length], ['out', 4]);
+});
+
+test('Арслангийн дараагийн цол Аварга, Аваргын дараа цол байхгүй', async () => {
+  const token = await login('88110000');
+  const w = await h.db.Wrestler.findOne({ where: { name: 'Ж.Хасбаатар' } });
+  const live = await h.db.Tournament.findOne({ where: { status: 'live' } });
+  const title = async (name) => (await h.db.Title.findOne({ where: { name } })).id;
+  const old = w.titleId;
+  await live.update({ status: 'finished' });
+  await w.update({ titleId: await title('Улсын арслан') });
+  const next = (await get('/api/app/bukh/home', token)).nextTitle;
+  assert.deepEqual([next.name, next.level, next.requirement], ['Улсын аварга', 'uls', 'Улсын наадамд хоёр дахь удаагаа түрүүлнэ']);
+  await w.update({ titleId: await title('Улсын аварга') });
+  assert.equal((await get('/api/app/bukh/home', token)).nextTitle, null);
+  await w.update({ titleId: old });
+  await live.update({ status: 'live' });
+});
+
+test('migrate: хуучин санд Улсын аварга нэг л удаа нэмэгдэнэ, хоосон санд нэмэхгүй', async () => {
+  const { Title } = h.db;
+  const plainTitles = async () => (await Title.findAll({ order: [['order', 'ASC']] })).map((t) => [t.name, t.level, t.order, t.requirement]);
+  const seeded = await plainTitles();
+  assert.deepEqual(seeded.at(-1), ['Улсын аварга', 'uls', 120, 'Улсын наадамд хоёр дахь удаагаа түрүүлнэ']);
+  await migrate();
+  assert.deepEqual(await plainTitles(), seeded);
+  await Title.destroy({ where: { name: 'Улсын аварга' } });
+  await migrate();
+  await migrate();
+  assert.deepEqual(await plainTitles(), seeded);
+  // Ажилтны засварыг дарахгүй
+  await Title.update({ requirement: 'Засварласан' }, { where: { name: 'Улсын аварга' } });
+  await migrate();
+  assert.equal((await plainTitles()).at(-1)[3], 'Засварласан');
+  await Title.update({ requirement: seeded.at(-1)[3] }, { where: { name: 'Улсын аварга' } });
 });
 
 test('дахин ажиллуулахад юу ч нэмэхгүй; огноо ирээдүйд гарахгүй', async () => {

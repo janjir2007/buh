@@ -22,6 +22,11 @@ const Follow = sequelize.define('Follow', {}, {
   indexes: [{ unique: true, name: 'follows_user_wrestler_uq', fields: ['user_id', 'wrestler_id'] }],
 });
 
+// "Надад сануулаарай". Огноог хуулж хадгалахгүй: тэмцээний өдөр өөрчлөгдвөл сануулга дагана.
+const TournamentReminder = sequelize.define('TournamentReminder', {}, {
+  indexes: [{ unique: true, name: 'tournament_reminders_user_uq', fields: ['user_id', 'tournament_id'] }],
+});
+
 const NotificationSetting = sequelize.define('NotificationSetting', {
   followedMatch: bool(true),
   followedResult: bool(true),
@@ -45,4 +50,4 @@ const AuditLog = sequelize.define('AuditLog', {
   data: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
 }, { updatedAt: false, indexes: [{ name: 'audit_logs_entity_idx', fields: ['entity', 'entity_id'] }] });
 
-module.exports = { SocialAccount, SmsCode, Follow, NotificationSetting, Notification, AuditLog };
+module.exports = { SocialAccount, SmsCode, Follow, TournamentReminder, NotificationSetting, Notification, AuditLog };

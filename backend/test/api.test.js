@@ -327,3 +327,40 @@ test('бөхийг хэрэглэгчээс салгах: зөвхөн owner, х
   assert.equal((await api('GET', '/api/app/bukh/home', { token: me.token })).status, 403);
   assert.equal((await api('DELETE', `${url}/user`, { token: owner })).status, 409);
 });
+
+test('сануулга: асаах, унтраах, огноо дагана, цуцлахад устна', async () => {
+  const { token } = await register();
+  const other = await register();
+  const { t } = await h.tournament({ status: 'registration', date: h.addDays(h.today(), 12) });
+  const url = `/api/app/me/reminders/${t.id}`;
+  const list = async (who = token) => (await api('GET', '/api/app/me/reminders', { token: who })).body.map((r) => [r.tournament.id, r.tournament.date]);
+  assert.equal((await api('PUT', url)).status, 401);
+  assert.deepEqual(await list(), []);
+  for (let i = 0; i < 2; i++) assert.deepEqual((await api('PUT', url, { token })).body, { on: true });
+  assert.deepEqual(await list(), [[t.id, t.date]]);
+  assert.deepEqual(await list(other.token), []);
+
+  const moved = h.addDays(h.today(), 20);
+  assert.equal((await api('PUT', `/api/admin/tournaments/${t.id}`, { token: staff, body: { date: moved } })).status, 200);
+  assert.deepEqual(await list(), [[t.id, moved]]);
+
+  for (let i = 0; i < 2; i++) assert.deepEqual((await api('DELETE', url, { token })).body, { on: false });
+  assert.deepEqual(await list(), []);
+
+  await api('PUT', url, { token });
+  assert.equal((await api('POST', `/api/admin/tournaments/${t.id}/cancel`, { token: staff })).status, 200);
+  assert.deepEqual(await list(), []);
+  assert.equal(await db.TournamentReminder.count({ where: { tournamentId: t.id } }), 0);
+  assert.equal((await api('PUT', url, { token })).status, 409);
+  for (const status of ['draft', 'live', 'finished']) {
+    const x = (await h.tournament({ status })).t;
+    assert.equal((await api('PUT', `/api/app/me/reminders/${x.id}`, { token })).status, status === 'draft' ? 404 : 409, status);
+  }
+  assert.equal((await api('PUT', '/api/app/me/reminders/999999', { token })).status, 404);
+
+  // Бүртгэлээ устгахад сануулга нь ч устна
+  const next = (await h.tournament({ status: 'closed', date: h.addDays(h.today(), 3) })).t;
+  await api('PUT', `/api/app/me/reminders/${next.id}`, { token });
+  assert.equal((await api('DELETE', '/api/app/me', { token, body: { password: 'password-1' } })).status, 200);
+  assert.equal(await db.TournamentReminder.count({ where: { tournamentId: next.id } }), 0);
+});
