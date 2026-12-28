@@ -26,7 +26,8 @@ test("wrestler role: private photo, link an existing one, create a new one, reje
   await dialog(page).getByRole("button", { name: "Хаах" }).last().click();
 
   await row("Ү.Холбох").getByRole("button", { name: "Зөвшөөрөх" }).click();
-  await dialog(page).getByRole("radio", { name: new RegExp(`Ү.Холбох ${tag}`) }).first().check();
+  // ^: "Шинэ бөх үүсгэх" also shows this name, and is there before the list has loaded
+  await dialog(page).getByRole("radio", { name: new RegExp(`^Ү.Холбох ${tag}`) }).check();
   await dialog(page).getByRole("button", { name: "Зөвшөөрөх" }).click();
   await expect(row("Ү.Холбох")).toHaveCount(0);
   const linked = await call<{ items: { linked: boolean }[] }>("GET", `/wrestlers?q=${encodeURIComponent(`Ү.Холбох ${tag}`)}`);
