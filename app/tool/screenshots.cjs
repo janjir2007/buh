@@ -221,6 +221,94 @@ const PARTS = {
     await compare("50-ranking", 2, 2);
     await compare("54-rules", 3, 0);
   }],
+
+  me: [14, async ({ open, tap, shot, wait, block, hang, unblock, offline, login, bottom, compare }) => {
+    const me = async () => {
+      await open();
+      await tap("Миний хуудас");
+      await wait(900);
+    };
+    await login("88110001");
+    await me();
+    await shot("60-me", { rest: true });
+    await compare("60-me", 3, 3);
+    await bottom();
+    await tap("Бүртгэл устгах");
+    await wait(400);
+    await shot("61-me-delete");
+    await tap("Болих");
+    await wait(400);
+    await offline(true);
+    await wait(15500);
+    await shot("62-me-offline-line");
+    await offline(false);
+    await block();
+    await me();
+    await shot("63-me-no-internet");
+    await unblock();
+    await hang();
+    await me();
+    await shot("64-me-loading");
+  }],
+
+  account: [15, async ({ open, tap, shot, each, wait, type, bottom }) => {
+    await open();
+    // Хэмжээ бүр өөрийн дугаараар бүртгүүлнэ
+    await tap("Нэвтрэх");
+    await wait(600);
+    await tap("Бүртгүүлэх");
+    await wait(300);
+    await tap("Бүртгүүлэх");
+    await shot("65-register-errors", { rest: true });
+    await type("Нэр", "Г.Даваадорж");
+    await type("Утасны дугаар", (width) => `77000${width}`);
+    await type("Нууц үг", "password-1");
+    await shot("66-register", { rest: true });
+    await tap("Бүртгүүлэх");
+    await wait(900);
+    await type("Код", "1234");
+    await shot("67-register-code", { rest: true });
+    await tap("Баталгаажуулах");
+    await each(({ page }) => page.getByRole("button", { name: "Бөх нэмэх", exact: true }).waitFor());
+    await wait(700);
+    await shot("68-me-new", { rest: true });
+
+    await bottom();
+    await tap(/^Би бөх/, false);
+    await wait(600);
+    await tap("Хүсэлт илгээх");
+    await shot("69-join-errors", { rest: true });
+    await type("Овог, нэр", "Г.Даваадорж");
+    await tap(/Аймгаа сонгоно уу/, false);
+    await wait(500);
+    await shot("70-join-aimag");
+    await tap("Баянхонгор");
+    await wait(400);
+    await each(async ({ page }) => {
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: /Бөхийн үнэмлэхийн зураг/ }).first().click();
+      await (await chooser).setFiles(require("path").join(__dirname, "..", "assets", "images", "steppe.jpg"));
+    });
+    await wait(1500);
+    await shot("71-join-ready", { rest: true });
+    await tap("Хүсэлт илгээх");
+    await each(({ page }) => page.getByRole("button", { name: "Ойлголоо" }).waitFor());
+    await shot("72-join-sent");
+    await tap("Ойлголоо");
+    await wait(900);
+    await shot("73-me-pending", { rest: true });
+    await bottom();
+    await tap("Гарах");
+    await wait(500);
+    await tap("Нэвтрэх");
+    await wait(500);
+    await tap("Нууц үг мартсан?");
+    await type("Утасны дугаар", "88110001");
+    await shot("74-reset");
+    await tap("Код авах");
+    await wait(900);
+    await shot("75-reset-code", { rest: true });
+  }],
 };
 
 (async () => {

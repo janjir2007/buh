@@ -71,20 +71,36 @@ class ApiClient {
   Future<Object?> put(String path, [Object? body]) => _send('PUT', path, body);
   Future<Object?> delete(String path, [Object? body]) => _send('DELETE', path, body);
 
-  Future<Object?> _send(String method, String path, [Object? body]) async {
-    final sentToken = _token;
-    final request = http.Request(method, Uri.parse('$baseUrl/api/app$path'))..headers['Accept'] = 'application/json';
-    if (sentToken != null) request.headers['Authorization'] = 'Bearer $sentToken';
+  /// Зурагтай маягт (multipart, "image" талбар). Удаан сүлжээнд зураг илгээхэд хугацаа илүү.
+  Future<Object?> upload(String path, Map<String, String> fields, {required String filename, required List<int> image}) => _request(
+    http.MultipartRequest('POST', _uri(path))
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes('image', image, filename: filename)),
+    path,
+    timeout: const Duration(seconds: 90),
+  );
+
+  Uri _uri(String path) => Uri.parse('$baseUrl/api/app$path');
+
+  Future<Object?> _send(String method, String path, [Object? body]) {
+    final request = http.Request(method, _uri(path));
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
     }
+    return _request(request, path);
+  }
+
+  Future<Object?> _request(http.BaseRequest request, String path, {Duration timeout = _timeout}) async {
+    final sentToken = _token;
+    request.headers['Accept'] = 'application/json';
+    if (sentToken != null) request.headers['Authorization'] = 'Bearer $sentToken';
 
     final http.Response res;
     try {
-      res = await _http.send(request).then(http.Response.fromStream).timeout(_timeout);
+      res = await _http.send(request).then(http.Response.fromStream).timeout(timeout);
     } catch (e) {
-      if (kDebugMode) debugPrint('API $method $path: $e');
+      if (kDebugMode) debugPrint('API ${request.method} $path: $e');
       throw const ApiException(offlineMessage, offline: true);
     }
 

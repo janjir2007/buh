@@ -58,15 +58,7 @@ class _RulesState extends State<_Rules> {
                 child: Text('Онооны дүрэм', style: ts(24, weight: w800, em: -0.02)),
               ),
             ),
-            Transform.translate(
-              offset: const Offset(12, 0),
-              child: Tap(
-                onTap: () => Navigator.pop(context),
-                radius: 24,
-                label: 'Хаах',
-                child: const SizedBox(width: 48, height: 48, child: Center(child: AppIcon(Ic.close))),
-              ),
-            ),
+            Transform.translate(offset: const Offset(12, 0), child: IconTap(Ic.close, 'Хаах', () => Navigator.pop(context))),
           ],
         ),
         const SizedBox(height: 6),

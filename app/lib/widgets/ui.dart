@@ -101,6 +101,30 @@ class Tap extends StatelessWidget {
   );
 }
 
+/// Зөвхөн дүрстэй товч (Буцах, Хаах). Хажуугийн бичигтэй нийлж уншигдахгүй.
+class IconTap extends StatelessWidget {
+  final Ic icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  const IconTap(this.icon, this.label, this.onTap, {super.key, this.color = C.ink});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: Tap(
+      onTap: onTap,
+      radius: 24,
+      label: label,
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(child: AppIcon(icon, color: color)),
+      ),
+    ),
+  );
+}
+
 /// Том товч. Улаан нь дэлгэцийн ганц гол үйлдэл.
 class BigButton extends StatelessWidget {
   final String text;
@@ -462,7 +486,11 @@ Future<T?> openSheet<T>(BuildContext context, {required EdgeInsets padding, requ
       ? AnimationStyle.noAnimation
       : const AnimationStyle(duration: Duration(milliseconds: 250), reverseDuration: Duration(milliseconds: 200)),
   builder: (context) => SafeArea(
-    child: SingleChildScrollView(padding: padding, child: builder(context)),
+    // Гар гарч ирэхэд талбар далд үлдэхгүй
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(padding: padding, child: builder(context)),
+    ),
   ),
 );
 
@@ -494,3 +522,28 @@ Future<void> showSheet(BuildContext context, {required String title, required Wi
         ],
       ),
     );
+
+/// Текст товч: "Нууц үг мартсан?", "Бөх нэмэх"
+class TextLink extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final Color color;
+  final double padding;
+  const TextLink(this.text, this.onTap, {super.key, this.color = C.blue, this.padding = 0});
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onTap,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: EdgeInsets.symmetric(horizontal: padding),
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          text,
+          style: ts(16, weight: w600, color: color),
+        ),
+      ),
+    ),
+  );
+}

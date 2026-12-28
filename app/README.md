@@ -1,6 +1,6 @@
 # Монгол бөх: апп
 
-Flutter апп (Android, iOS; вэб нь зөвхөн шалгахад). Одоогоор: үзэгчийн нүүр, нэвтрэх. Бусад таб "Удахгүй".
+Flutter апп (Android, iOS; вэб нь зөвхөн шалгахад). Үзэгчийн хэсэг: нүүр, барилдаан, бөхчүүд, чансаа, нэвтрэх/бүртгүүлэх, миний хуудас, "Би бөх" хүсэлт. Хараахан байхгүй: дагасан бөх ялахад гарах дэлгэц (Winner), бөхийн хэсэг.
 
 ## Эхлэхээс өмнө
 
@@ -48,7 +48,7 @@ flutter run --dart-define=API_URL=http://10.0.2.2:4400
 | `API_URL` | Backend-ийн хаяг. Release-д заавал. Debug-д өгөхгүй бол Android `10.0.2.2:4400`, бусад `localhost:4400` |
 | `DEMO` | "Жишиг мэдээлэл…" мөр. Debug-д `true`, release-д `false` |
 
-Google, Facebook нэвтрэлт одоогоор mock тул товч нь зөвхөн debug build-д харагдана. Туршилтын утас: 88110001, нууц үг нь `backend/.env`-ийн `DEMO_PASSWORD`.
+Google, Facebook нэвтрэлт одоогоор mock тул товч нь зөвхөн debug build-д харагдана. Туршилтын утас: 88110001, нууц үг нь `backend/.env`-ийн `DEMO_PASSWORD`. Бүртгүүлэх, нууц үг сэргээх код (SMS) мөн mock: үргэлж `1234`.
 
 ## Шалгах
 
@@ -62,11 +62,11 @@ flutter test
 ```
 flutter build web --debug --no-web-resources-cdn --dart-define=API_URL=http://localhost:4411
 node tool/screenshots.cjs            # бүгд
-node tool/screenshots.cjs matches    # нэг хэсэг
+node tool/screenshots.cjs matches    # нэг хэсэг: home matches wrestlers ranking me account
 ```
 
 ## Бүтэц
 
-`lib/`: `api`, `models`, `state` (AppState), `poller` (давтан ачаалалт), `clock` (серверийн цаг), `theme`, `config`, `labels`, `screens/`, `widgets/`.
+`lib/`: `api`, `models`, `state` (AppState), `poller` (давтан ачаалалт), `clock` (серверийн цаг), `paged` (хуудаслалттай жагсаалт), `rounds` (Дүн табын даваанууд), `theme`, `config`, `labels`, `screens/`, `widgets/`.
 
 Onest фонт (SIL OFL, `assets/fonts/OFL.txt`), зургууд апп дотроо; ажиллах үедээ татахгүй.

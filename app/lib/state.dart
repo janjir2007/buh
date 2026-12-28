@@ -101,6 +101,22 @@ class AppState extends ChangeNotifier {
 
   Future<void> login(String phone, String password) => _session(api.post('/auth/login', {'phone': phone, 'password': password}));
 
+  /// Бүртгүүлэх, нууц үг сэргээх код (SMS) илгээнэ
+  Future<void> sendCode(String phone, {required bool register}) => api.post('/auth/${register ? 'register' : 'reset'}/code', {'phone': phone});
+
+  Future<void> register({required String name, required String phone, required String password, required String code}) =>
+      _session(api.post('/auth/register', {'name': name, 'phone': phone, 'password': password, 'code': code}));
+
+  Future<void> resetPassword({required String phone, required String password, required String code}) =>
+      _session(api.post('/auth/reset', {'phone': phone, 'password': password, 'code': code}));
+
+  /// Нууц үггүй (Google, Facebook) бүртгэлд [password] хэрэггүй
+  Future<void> deleteAccount([String? password]) async {
+    await api.delete('/me', password == null ? null : {'password': password});
+    await logout();
+    showMessage('Таны бүртгэл устлаа.');
+  }
+
   /// provider: google | facebook. Token нь одоогоор mock.
   Future<void> socialLogin(String provider, String token) => _session(api.post('/auth/$provider', {'token': token}));
 

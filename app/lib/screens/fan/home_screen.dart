@@ -12,6 +12,7 @@ import '../../widgets/icons.dart';
 import '../../widgets/matches.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
+import 'me_screen.dart';
 import 'wrestler_screen.dart';
 
 /// Нүүр. Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
@@ -164,8 +165,8 @@ class _Header extends StatelessWidget {
           Transform.translate(
             offset: const Offset(12, 0),
             child: state.loggedIn
-                ? _icon(Ic.account, 'Миний хуудас', () => _account(context))
-                : _icon(Ic.account, 'Нэвтрэх', () => LoginScreen.open(context)),
+                ? _icon(Ic.account, 'Миний хуудас', () => unawaited(MeScreen.open(context)))
+                : _icon(Ic.account, 'Нэвтрэх', () => unawaited(_signIn(context))),
           ),
         ],
       ),
@@ -182,18 +183,8 @@ class _Header extends StatelessWidget {
     ),
   );
 
-  // "Миний хуудас" дараагийн алхамд. Одоохондоо зөвхөн гарах.
-  void _account(BuildContext context) {
-    final state = AppScope.read(context);
-    unawaited(
-      showSheet(
-        context,
-        title: 'Миний хуудас',
-        child: Text('Удахгүй', style: ts(17, color: C.mute)),
-        button: 'Гарах',
-        onButton: () => unawaited(state.logout()),
-      ),
-    );
+  Future<void> _signIn(BuildContext context) async {
+    if (await LoginScreen.open(context) && context.mounted) unawaited(MeScreen.open(context));
   }
 }
 

@@ -8,7 +8,8 @@ const _tabs = [(Ic.home, 'Нүүр'), (Ic.play, 'Барилдаан'), (Ic.perso
 
 /// Үзэгчийн хэсгийн доод цэс
 class NavBar extends StatelessWidget {
-  final int tab;
+  /// null: аль ч табын хуудас биш (Миний хуудас)
+  final int? tab;
   final void Function(int) onTap;
   const NavBar({super.key, required this.tab, required this.onTap});
 

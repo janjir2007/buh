@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -9,9 +10,12 @@ import '../config.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/icons.dart';
+import '../widgets/input_field.dart';
 import '../widgets/ui.dart';
 
-/// Нэвтрэх. Бүртгүүлэх, нууц үг сэргээх нь дараагийн алхамд нэмэгдэнэ.
+enum _Mode { signIn, register, forgot }
+
+/// Нэвтрэх, бүртгүүлэх, нууц үг сэргээх (Login). Сүүлийн хоёр нь мессежийн кодоор баталгаажна.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -24,28 +28,66 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _phone = TextEditingController(), _password = TextEditingController();
-  bool _tried = false, _show = false, _busy = false;
+  final _name = TextEditingController(), _phone = TextEditingController(), _password = TextEditingController(), _code = TextEditingController();
+  final _scroll = ScrollController();
+  _Mode _mode = _Mode.signIn;
+
+  /// Код илгээсэн, кодоо бичих алхам
+  bool _codeStep = false;
+  bool _tried = false, _busy = false;
   String? _error;
 
-  String? get _phoneError => _tried && _phone.text.length != 8 ? '8 оронтой дугаараа бичнэ үү.' : null;
-  String? get _passwordError => _tried && _password.text.length < 8 ? 'Хамгийн багадаа 8 тэмдэгт бичнэ үү.' : null;
+  /// Код дахин илгээх хүртэлх секунд (мессеж бүр мөнгөтэй)
+  int _wait = 0;
+  Timer? _timer;
+
+  bool get _register => _mode == _Mode.register;
+  bool get _forgot => _mode == _Mode.forgot;
+
+  // Алхам бүрд харагдаж буй талбаруудыг л шалгана
+  String? get _nameProblem => _register && !_codeStep && _name.text.trim().isEmpty ? 'Нэрээ бичнэ үү.' : null;
+  String? get _phoneProblem => !_codeStep && _phone.text.length != 8 ? '8 оронтой дугаараа бичнэ үү.' : null;
+  String? get _passwordProblem => _forgot == _codeStep && _password.text.length < 8 ? 'Хамгийн багадаа 8 тэмдэгт бичнэ үү.' : null;
+  String? get _codeProblem => _codeStep && _code.text.isEmpty ? 'Кодоо бичнэ үү.' : null;
 
   @override
   void dispose() {
-    _phone.dispose();
-    _password.dispose();
+    _timer?.cancel();
+    for (final c in [_name, _phone, _password, _code]) {
+      c.dispose();
+    }
+    _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _run(Future<void> Function() login) async {
+  void _show(_Mode mode) {
+    if (_busy) return;
+    // Нэвтрэх гэж буруу бичсэн нууц үг шинэ нууц үг болж үлдэхгүй
+    if (mode == _Mode.forgot) _password.clear();
+    setState(() {
+      _mode = mode;
+      _tried = false;
+      _error = null;
+    });
+  }
+
+  void _leaveCode() {
+    if (_busy) return;
+    _code.clear();
+    setState(() {
+      _codeStep = false;
+      _tried = false;
+      _error = null;
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await login();
-      if (mounted) Navigator.pop(context, true);
+      await action();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -53,32 +95,73 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _enter(Future<void> Function() login) => _run(() async {
+    await login();
+    if (mounted) Navigator.pop(context, true);
+  });
+
+  Future<void> _sendCode() => _run(() async {
+    await AppScope.read(context).sendCode(_phone.text, register: _register);
+    if (!mounted) return;
+    setState(() {
+      _codeStep = true;
+      _tried = false;
+      _wait = 60;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      setState(() => _wait--);
+      if (_wait <= 0) t.cancel();
+    });
+  });
+
   void _submit() {
     if (_busy) return;
     setState(() => _tried = true);
-    if (_phoneError != null || _passwordError != null) return;
-    _run(() => AppScope.read(context).login(_phone.text, _password.text));
+    if ([_nameProblem, _phoneProblem, _passwordProblem, _codeProblem].any((e) => e != null)) return;
+    final state = AppScope.read(context);
+    final phone = _phone.text, password = _password.text, code = _code.text;
+    unawaited(switch ((_mode, _codeStep)) {
+      (_Mode.signIn, _) => _enter(() => state.login(phone, password)),
+      (_, false) => _sendCode(),
+      (_Mode.register, true) => _enter(() => state.register(name: _name.text.trim(), phone: phone, password: password, code: code)),
+      (_Mode.forgot, true) => _enter(() => state.resetPassword(phone: phone, password: password, code: code)),
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final soon = AppScope.read(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: lightIcons,
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _Scene(onClose: () => Navigator.pop(context, false))),
-                    const _Ornament(),
-                    SafeArea(top: false, child: _form(soon)),
-                  ],
+    final state = AppScope.read(context);
+    return PopScope(
+      // Код бичих алхмаас буцвал өмнөх маягт руу
+      canPop: !_codeStep,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _leaveCode();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: lightIcons,
+        child: Scaffold(
+          backgroundColor: Colors.white,
+          body: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              controller: _scroll,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _Scene(
+                          onBack: _codeStep ? _leaveCode : () => Navigator.pop(context, false),
+                          onSkip: () => Navigator.pop(context, false),
+                        ),
+                      ),
+                      const _Ornament(),
+                      SafeArea(top: false, child: _form(state)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -88,89 +171,162 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _form(AppState state) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text('Нэвтрэх', style: ts(27, weight: w800, height: 1.2, em: -0.02)),
-        ),
-        _Field(
-          label: 'Утасны дугаар',
-          hint: '8 оронтой дугаар',
-          icon: Ic.phone,
-          controller: _phone,
-          error: _phoneError,
-          keyboard: TextInputType.phone,
-          autofill: AutofillHints.telephoneNumberNational,
-          formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-          onChanged: () => setState(() {}),
-        ),
-        _Field(
-          label: 'Нууц үг',
-          hint: 'Нууц үгээ бичнэ үү',
-          icon: Ic.lock,
-          controller: _password,
-          error: _passwordError,
-          obscure: !_show,
-          autofill: AutofillHints.password,
-          onChanged: () => setState(() {}),
-          onDone: _submit,
-          trailing: _TextButton(_show ? 'Нуух' : 'Харах', () => setState(() => _show = !_show), padding: 10),
-        ),
-        Align(alignment: Alignment.centerRight, child: _TextButton('Нууц үг мартсан?', () => state.showMessage('Удахгүй нэмэгдэнэ.'))),
-        if (_error != null)
-          Semantics(
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                _error!,
-                style: ts(16, weight: w600, color: C.error),
-              ),
-            ),
-          ),
-        BigButton(_busy ? 'Түр хүлээнэ үү…' : 'Нэвтрэх', height: 56, busy: _busy, onTap: _submit),
-        if (showSocialLogin) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Expanded(child: Divider(color: C.line, height: 1, thickness: 1)),
-              const SizedBox(width: 12),
-              Text('эсвэл', style: ts(15, color: C.mute)),
-              const SizedBox(width: 12),
-              const Expanded(child: Divider(color: C.line, height: 1, thickness: 1)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _social(state, 'google', 'Google-ээр нэвтрэх', 36),
-              const SizedBox(width: 28),
-              _social(state, 'facebook', 'Facebook-ээр нэвтрэх', 38),
-            ],
-          ),
-        ],
-        const SizedBox(height: 6),
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
+  String? _shown(String? problem) => _tried ? problem : null;
+  void _changed() => setState(() {});
+
+  Widget _form(AppState state) {
+    final signIn = _mode == _Mode.signIn;
+    final (title, button) = switch ((_mode, _codeStep)) {
+      (_Mode.signIn, _) => ('Нэвтрэх', 'Нэвтрэх'),
+      (_Mode.register, false) => ('Бүртгүүлэх', 'Бүртгүүлэх'),
+      (_Mode.forgot, false) => ('Нууц үг сэргээх', 'Код авах'),
+      (_Mode.register, true) => ('Код оруулах', 'Баталгаажуулах'),
+      (_Mode.forgot, true) => ('Код оруулах', 'Нууц үг солих'),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Бүртгэлгүй юу?', style: ts(16, color: C.mute)),
-            _TextButton('Бүртгүүлэх', () => state.showMessage('Удахгүй нэмэгдэнэ.')),
+            Semantics(
+              header: true,
+              child: Text(title, style: ts(27, weight: w800, height: 1.2, em: -0.02)),
+            ),
+            if (_codeStep) ..._codeFields() else ..._fields(),
+            if (signIn)
+              Align(alignment: Alignment.centerRight, child: TextLink('Нууц үг мартсан?', () => _show(_Mode.forgot)))
+            else
+              Container(
+                constraints: const BoxConstraints(minHeight: 34),
+                padding: const EdgeInsets.only(top: 6, bottom: 8),
+                child: _forgot && !_codeStep ? Text('Мессежээр код илгээнэ.', style: ts(15, color: C.blue)) : null,
+              ),
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    _error!,
+                    style: ts(16, weight: w600, color: C.error),
+                  ),
+                ),
+              ),
+            BigButton(_busy ? 'Түр хүлээнэ үү…' : button, height: 56, busy: _busy, onTap: _submit),
+            if (signIn && showSocialLogin) ..._socials(state),
+            const SizedBox(height: 6),
+            if (_codeStep)
+              Center(
+                child: _wait > 0
+                    ? Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Дахин илгээх: $_wait секунд',
+                          textAlign: TextAlign.center,
+                          style: ts(15, color: C.mute),
+                        ),
+                      )
+                    : TextLink('Код дахин илгээх', _busy ? null : () => unawaited(_sendCode())),
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  if (!_forgot) Text(signIn ? 'Бүртгэлгүй юу?' : 'Бүртгэлтэй юу?', style: ts(16, color: C.mute)),
+                  TextLink(signIn ? 'Бүртгүүлэх' : 'Нэвтрэх', () => _show(signIn ? _Mode.register : _Mode.signIn)),
+                ],
+              ),
           ],
         ),
+      ),
+    );
+  }
+
+  List<Widget> _fields() => [
+    if (_register) ...[
+      const SizedBox(height: 12),
+      InputField(
+        label: 'Нэр',
+        hint: 'Таны нэр',
+        icon: Ic.person,
+        controller: _name,
+        error: _shown(_nameProblem),
+        autofill: AutofillHints.name,
+        capitalize: TextCapitalization.words,
+        formatters: [LengthLimitingTextInputFormatter(100)],
+        onChanged: _changed,
+      ),
+    ],
+    const SizedBox(height: 12),
+    InputField(
+      label: 'Утасны дугаар',
+      hint: '8 оронтой дугаар',
+      icon: Ic.phone,
+      controller: _phone,
+      error: _shown(_phoneProblem),
+      keyboard: TextInputType.phone,
+      autofill: AutofillHints.telephoneNumberNational,
+      formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
+      onChanged: _changed,
+      onDone: _forgot ? _submit : null,
+    ),
+    if (!_forgot) ...[
+      const SizedBox(height: 12),
+      PasswordField(controller: _password, error: _shown(_passwordProblem), fresh: _register, onChanged: _changed, onDone: _submit),
+    ],
+  ];
+
+  List<Widget> _codeFields() => [
+    const SizedBox(height: 6),
+    Text('${_phone.text} дугаарт код илгээлээ. Мессежээ шалгана уу.', style: ts(16, color: C.mute)),
+    const SizedBox(height: 12),
+    InputField(
+      label: 'Код',
+      hint: 'Мессежээр ирсэн код',
+      icon: Ic.lock,
+      controller: _code,
+      error: _shown(_codeProblem),
+      keyboard: TextInputType.number,
+      autofill: AutofillHints.oneTimeCode,
+      formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+      onChanged: _changed,
+      onDone: _forgot ? null : _submit,
+    ),
+    if (_forgot) ...[
+      const SizedBox(height: 12),
+      PasswordField(label: 'Шинэ нууц үг', controller: _password, error: _shown(_passwordProblem), fresh: true, onChanged: _changed, onDone: _submit),
+    ],
+  ];
+
+  List<Widget> _socials(AppState state) => [
+    const SizedBox(height: 10),
+    Row(
+      children: [
+        const Expanded(child: Divider(color: C.line, height: 1, thickness: 1)),
+        const SizedBox(width: 12),
+        Text('эсвэл', style: ts(15, color: C.mute)),
+        const SizedBox(width: 12),
+        const Expanded(child: Divider(color: C.line, height: 1, thickness: 1)),
       ],
     ),
-  );
+    const SizedBox(height: 4),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _social(state, 'google', 'Google-ээр нэвтрэх', 36),
+        const SizedBox(width: 28),
+        _social(state, 'facebook', 'Facebook-ээр нэвтрэх', 38),
+      ],
+    ),
+  ];
 
   Widget _social(AppState state, String provider, String label, double size) => Tap(
     // Backend-ийн mock горим: "mock:<id>:<нэр>"
-    onTap: _busy ? null : () => _run(() => state.socialLogin(provider, 'mock:app-debug:Туршилт')),
+    onTap: _busy ? null : () => _enter(() => state.socialLogin(provider, 'mock:app-debug:Туршилт')),
     radius: 14,
     label: label,
     child: SizedBox(
@@ -184,8 +340,8 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 class _Scene extends StatelessWidget {
-  final VoidCallback onClose;
-  const _Scene({required this.onClose});
+  final VoidCallback onBack, onSkip;
+  const _Scene({required this.onBack, required this.onSkip});
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -209,17 +365,8 @@ class _Scene extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Tap(
-                    onTap: onClose,
-                    radius: 24,
-                    label: 'Буцах',
-                    child: const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(child: AppIcon(Ic.back, color: Colors.white)),
-                    ),
-                  ),
-                  _TextButton('Алгасах', onClose, color: Colors.white),
+                  IconTap(Ic.back, 'Буцах', onBack, color: Colors.white),
+                  TextLink('Алгасах', onSkip, color: Colors.white),
                 ],
               ),
             ),
@@ -236,120 +383,6 @@ class _Scene extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-class _TextButton extends StatelessWidget {
-  final String text;
-  final VoidCallback onTap;
-  final Color color;
-  final double padding;
-  const _TextButton(this.text, this.onTap, {this.color = C.blue, this.padding = 0});
-
-  @override
-  Widget build(BuildContext context) => Tap(
-    onTap: onTap,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 48),
-      padding: EdgeInsets.symmetric(horizontal: padding),
-      child: Center(
-        widthFactor: 1,
-        child: Text(
-          text,
-          style: ts(16, weight: w600, color: color),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Field extends StatelessWidget {
-  final String label, hint, autofill;
-  final Ic icon;
-  final TextEditingController controller;
-  final String? error;
-  final bool obscure;
-  final TextInputType? keyboard;
-  final List<TextInputFormatter>? formatters;
-  final VoidCallback onChanged;
-  final VoidCallback? onDone;
-  final Widget? trailing;
-  const _Field({
-    required this.label,
-    required this.hint,
-    required this.icon,
-    required this.controller,
-    required this.autofill,
-    required this.onChanged,
-    this.error,
-    this.obscure = false,
-    this.keyboard,
-    this.formatters,
-    this.onDone,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ExcludeSemantics(
-          child: Text(label, style: ts(16, weight: w600, height: 1.4)),
-        ),
-        Container(
-          constraints: const BoxConstraints(minHeight: 58),
-          margin: const EdgeInsets.only(top: 5),
-          padding: const EdgeInsets.fromLTRB(14, 0, 6, 0),
-          decoration: BoxDecoration(
-            color: C.paleBlue,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(width: 2, color: error == null ? C.paleBlue : C.error),
-          ),
-          child: Row(
-            children: [
-              AppIcon(icon, size: 22, color: C.blue),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Semantics(
-                  label: label,
-                  child: TextField(
-                    controller: controller,
-                    obscureText: obscure,
-                    keyboardType: keyboard,
-                    inputFormatters: formatters,
-                    autofillHints: [autofill],
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    onChanged: (_) => onChanged(),
-                    onSubmitted: onDone == null ? null : (_) => onDone!(),
-                    textInputAction: onDone == null ? TextInputAction.next : TextInputAction.done,
-                    style: ts(18, color: C.ink, height: 1.3),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: ts(18, color: C.mute, height: 1.3),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
-        ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(error!, style: ts(15, color: C.error)),
-            ),
-          ),
-      ],
     ),
   );
 }

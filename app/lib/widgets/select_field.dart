@@ -35,16 +35,22 @@ class SelectField extends StatelessWidget {
     FocusScope.of(context).unfocus();
     final picked = await openSheet<int>(
       context,
-      padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+      padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            header: true,
-            child: Text(label, style: ts(24, weight: w800, height: 1.2, em: -0.02)),
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(label, style: ts(24, weight: w800, height: 1.2, em: -0.02)),
+                ),
+              ),
+              Transform.translate(offset: const Offset(12, 0), child: IconTap(Ic.close, 'Хаах', () => Navigator.pop(context))),
+            ],
           ),
-          const SizedBox(height: 8),
           for (final (i, option) in options.indexed)
             Semantics(
               selected: i == index,

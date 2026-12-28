@@ -11,6 +11,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Бөхийн үнэмлэхийн зургийг авч холбоонд илгээхэд камер хэрэгтэй.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Бөхийн үнэмлэхийн зургийг сонгож холбоонд илгээхэд зургийн сан хэрэгтэй.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Монгол бөх</string>
 	<key>CFBundleExecutable</key>

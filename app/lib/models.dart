@@ -169,6 +169,25 @@ class Followed {
       wins = _i(asJson(j['now'])['wins']);
 }
 
+/// Нэвтэрсэн хэрэглэгч: GET /me
+class Me {
+  final String name;
+  final bool hasPassword;
+
+  /// Баталгаажсан бөх бол өөрийнх нь бүртгэл
+  final WrestlerCard? wrestler;
+
+  /// Сүүлийн "Би бөх" хүсэлт: pending | approved | rejected, илгээгээгүй бол хоосон
+  final String requestStatus, requestReason;
+
+  Me(Json j)
+    : name = _s(j['name']),
+      hasPassword = j['hasPassword'] == true,
+      wrestler = WrestlerCard.orNull(j['wrestler']),
+      requestStatus = _s(asJson(j['roleRequest'])['status']),
+      requestReason = _s(asJson(j['roleRequest'])['reason']);
+}
+
 /// Бөхийн хуудас: GET /wrestlers/:id
 class WrestlerPage {
   final WrestlerCard card;

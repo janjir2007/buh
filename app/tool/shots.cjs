@@ -97,12 +97,19 @@ async function run(slot, scenario) {
         await save("-end");
         await wheel(-20000);
       }),
-      type: (label, text) => each(async ({ page }) => {
-        const box = page.getByRole("textbox", { name: label }).first();
+      // Хуудасны доод хэсэг рүү
+      bottom: () => each(async ({ page, width, height }) => {
+        await page.mouse.move(width / 2, height / 2);
+        await page.mouse.wheel(0, 6000);
+        await wait(500);
+      }),
+      // text: бичих зүйл, эсвэл хэмжээ бүрд өөрийг буцаах функц
+      type: (label, text) => each(async ({ page, width }) => {
+        const box = page.getByRole("textbox", { name: label }).filter({ visible: true }).first(); // autofill нь далд талбар нэмдэг
         await box.click();
         await wait(200);
         await page.keyboard.press("Control+a");
-        await page.keyboard.type(text, { delay: 15 });
+        await page.keyboard.type(typeof text === "function" ? text(width) : text, { delay: 15 });
       }),
       // Demo хэрэглэгчээр апп дотроос нэвтэрнэ (нууц үг нь санамсаргүй, зөвхөн энэ ажиллуулалтад)
       login: async (phone) => {
@@ -112,6 +119,8 @@ async function run(slot, scenario) {
         await ctx.type("Утасны дугаар", phone);
         await ctx.type("Нууц үг", demoPassword);
         await ctx.tap("Нэвтрэх");
+        await each(({ page }) => button(page, "Бөх нэмэх").waitFor());
+        await ctx.tap("Буцах");
         await each(({ page }) => button(page, "Миний хуудас").waitFor());
       },
       offline: (on) => each(({ context }) => context.setOffline(on)),
