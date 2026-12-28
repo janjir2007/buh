@@ -134,7 +134,8 @@ async function run(slot, scenario, { staff = false } = {}) {
         await wait(500);
       }),
       // text: бичих зүйл, эсвэл хэмжээ бүрд өөрийг буцаах функц
-      type: (label, text) => each(async ({ page, width }) => {
+      type: (label, text, only = null) => each(async ({ page, width }) => {
+        if (only && only !== page) return;
         const box = page.getByRole("textbox", { name: label }).filter({ visible: true }).first(); // autofill нь далд талбар нэмдэг
         await box.click();
         await wait(200);

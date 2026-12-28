@@ -458,7 +458,7 @@ const PARTS = {
     await shot("104-bukh-removed");
   }],
   // Апп → жинхэнэ админ хуудас → апп: хүсэлт бүр татгалзсан, зөвшөөрсөн. Үйлдлийг 390 дээр хийж, 360 нь мөн харна.
-  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, wait, login, see, button, compare }) => {
+  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, compare }) => {
     const me = pages[0].page, name = "Ж.Хасбаатар";
     const press = async (text, exact) => { await button(me, text, exact).click(); await wait(500); };
     // Табаас гараад буцахад шууд шинэчилнэ
@@ -516,6 +516,35 @@ const PARTS = {
     await reload("Тэмцээн");
     await see("холбоонд хандана уу");
     await shot("115-signup-drawn");
+
+    // ---- Миний мэдээлэл: seed-д жин 118 → 121 хүлээгдэж байгаа ----
+    const open = async () => (await (await fetch(`${API}/api/app/wrestlers/${id}`)).json());
+    const id = (await admin("GET", `/wrestlers?q=${encodeURIComponent(name)}`)).items[0].id;
+    await tap("Би");
+    await see("118 кг, шинэ 121 кг");
+    await shot("116-profile", { rest: true });
+    await compare("116-profile", 4, 3);
+    await decide("profiles", false, "Эмчийн бичиг хавсаргана уу");
+    await reload("Би");
+    await see("Татгалзсан (121 кг): Эмчийн бичиг хавсаргана уу");
+    if ((await open()).weight !== 118) throw new Error("Татгалзсан жин нийтлэгдсэн");
+    await shot("117-profile-rejected");
+    await tap("Өндөр засах");
+    await wait(500);
+    await shot("118-profile-edit");
+    await type("Өндөр, см", "186", me);
+    await press("Илгээх");
+    await see("184 см, шинэ 186 см", 12_000, me);
+    if ((await open()).height !== 184) throw new Error("Зөвшөөрөхөөс өмнө нийтлэгдсэн");
+    await decide("profiles", true);
+    await button(pages[1].page, "Хаах").click();
+    await reload("Би");
+    await see("186 см");
+    if ((await open()).height !== 186) throw new Error("Зөвшөөрсөн өндөр нийтлэгдсэнгүй");
+    await tap("Нутаг засах");
+    await wait(500);
+    await shot("119-profile-place");
+    await tap("Хаах");
   }, { staff: true }],
 };
 

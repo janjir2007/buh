@@ -588,7 +588,10 @@ class TextLink extends StatelessWidget {
   final VoidCallback? onTap;
   final Color color;
   final double padding;
-  const TextLink(this.text, this.onTap, {super.key, this.color = C.blue, this.padding = 0});
+
+  /// Дэлгэц уншигчид: "Засах" биш "Жин засах"
+  final String? label;
+  const TextLink(this.text, this.onTap, {super.key, this.color = C.blue, this.padding = 0, this.label});
 
   @override
   Widget build(BuildContext context) => Tap(
@@ -600,6 +603,7 @@ class TextLink extends StatelessWidget {
         widthFactor: 1,
         child: Text(
           text,
+          semanticsLabel: label,
           style: ts(16, weight: w600, color: color),
         ),
       ),

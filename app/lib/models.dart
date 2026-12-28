@@ -357,3 +357,30 @@ class NextTitle {
   final int rounds, best;
   NextTitle(Json j) : name = _s(j['name']), requirement = _s(j['requirement']), rounds = _i(j['naadamRounds']), best = _i(j['bestNaadamRounds']);
 }
+
+/// Засах хүсэлт. Утга үргэлж текст.
+class ProfileChange {
+  final int id;
+  final String field, value, reason;
+  ProfileChange(Json j) : id = _i(j['id']), field = _s(j['field']), value = _s(j['newValue']), reason = _s(j['reason']);
+}
+
+/// Миний мэдээлэл: GET /bukh/profile
+class BukhProfile {
+  final WrestlerCard card;
+
+  /// weight, height, aimag, sum, club, phone. Мэдэгдэхгүй бол хоосон.
+  final Map<String, String> values;
+  final Map<String, ProfileChange> pending, rejected;
+
+  BukhProfile(Json j)
+    : card = WrestlerCard(j),
+      values = {
+        for (final f in const ['aimag', 'sum', 'club', 'phone']) f: _s(j[f]),
+        for (final f in const ['weight', 'height']) f: j[f] is num ? '${_i(j[f])}' : '',
+      },
+      pending = _changes(j['pending']),
+      rejected = _changes(j['rejected']);
+
+  static Map<String, ProfileChange> _changes(Object? v) => {for (final c in asList(v, ProfileChange.new)) c.field: c};
+}

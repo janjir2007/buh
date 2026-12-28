@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/nav_bar.dart';
-import '../../widgets/ui.dart';
 import 'home_screen.dart';
+import 'profile_screen.dart';
 import 'signup_screen.dart';
 
 /// Баталгаажсан бөхийн хэсэг: Нүүр, Тэмцээн, Би
@@ -34,11 +34,10 @@ class BukhShell extends StatelessWidget {
                 enabled: tab == 1,
                 child: SignupScreen(active: tab == 1),
               ),
-              _Page('Миний мэдээлэл', [
-                const NoteBox('Удахгүй', text: 'Таны мэдээлэл, амжилт, цол энд гарна.', color: C.paleBlue),
-                const SizedBox(height: 14),
-                BigButton('Үзэгчийн хэсэг рүү', color: C.blue, height: 56, onTap: state.leaveBukh),
-              ]),
+              TickerMode(
+                enabled: tab == 2,
+                child: ProfileScreen(active: tab == 2),
+              ),
             ],
           ),
           bottomNavigationBar: NavBar(tab: tab, tabs: bukhTabs, onTap: state.goBukhTab),
@@ -46,31 +45,4 @@ class BukhShell extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Page extends StatelessWidget {
-  final String title;
-  final List<Widget> children;
-  const _Page(this.title, this.children);
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Container(
-        color: C.red,
-        padding: EdgeInsets.fromLTRB(20, 14 + MediaQuery.paddingOf(context).top, 20, 14),
-        child: Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: ts(26, weight: w800, height: 1.4, em: -0.02, color: Colors.white),
-          ),
-        ),
-      ),
-      Expanded(
-        child: ListView(padding: const EdgeInsets.all(20), children: children),
-      ),
-    ],
-  );
 }
