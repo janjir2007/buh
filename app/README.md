@@ -1,6 +1,6 @@
 # Монгол бөх: апп
 
-Flutter апп (Android, iOS; вэб нь зөвхөн шалгахад). Үзэгчийн хэсэг: нүүр, барилдаан, бөхчүүд, чансаа, нэвтрэх/бүртгүүлэх, миний хуудас, "Би бөх" хүсэлт. Хараахан байхгүй: дагасан бөх ялахад гарах дэлгэц (Winner), бөхийн хэсэг.
+Flutter апп (Android, iOS; вэб нь зөвхөн шалгахад). Үзэгчийн хэсэг: нүүр, барилдаан, бөхчүүд, чансаа, нэвтрэх/бүртгүүлэх, миний хуудас, "Би бөх" хүсэлт. Дагасан бөх ялахад "Яллаа!" дэлгэц апп нээлттэй үед гарна (дүрэм нь `lib/winner_watch.dart`-ын эхэнд). Хараахан байхгүй: бөхийн хэсэг.
 
 ## Эхлэхээс өмнө
 
@@ -62,7 +62,7 @@ flutter test
 ```
 flutter build web --debug --no-web-resources-cdn --dart-define=API_URL=http://localhost:4411
 node tool/screenshots.cjs            # бүгд
-node tool/screenshots.cjs matches    # нэг хэсэг: home matches wrestlers ranking me account
+node tool/screenshots.cjs matches    # нэг хэсэг: home matches wrestlers ranking me account winner
 ```
 
 ## Бүтэц

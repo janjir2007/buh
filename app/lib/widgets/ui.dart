@@ -463,13 +463,18 @@ class PagedList<T> extends StatelessWidget {
 
 class DemoNote extends StatelessWidget {
   final double top;
-  const DemoNote({super.key, this.top = 10});
+  final Color color;
+  const DemoNote({super.key, this.top = 10, this.color = C.mute});
 
   @override
   Widget build(BuildContext context) => showDemoNote
       ? Padding(
           padding: EdgeInsets.only(top: top),
-          child: Text('Жишиг мэдээлэл, зургийг AI-аар үүсгэв', style: ts(14, color: C.mute)),
+          child: Text(
+            'Жишиг мэдээлэл, зургийг AI-аар үүсгэв',
+            textAlign: TextAlign.center,
+            style: ts(14, color: color),
+          ),
         )
       : const SizedBox.shrink();
 }

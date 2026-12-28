@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,7 +10,9 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/icons.dart';
 import '../widgets/input_field.dart';
+import '../widgets/ornament.dart';
 import '../widgets/ui.dart';
+import '../winner_watch.dart';
 
 enum _Mode { signIn, register, forgot }
 
@@ -20,8 +21,8 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   /// Нэвтэрсэн бол true. Алгассан, буцсан бол false.
-  static Future<bool> open(BuildContext context) async =>
-      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen())) ?? false;
+  static Route<bool> route() => MaterialPageRoute(settings: noInterrupt, builder: (_) => const LoginScreen());
+  static Future<bool> open(BuildContext context) async => await Navigator.of(context).push<bool>(route()) ?? false;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -158,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           onSkip: () => Navigator.pop(context, false),
                         ),
                       ),
-                      const _Ornament(),
+                      const Ornament(),
                       SafeArea(top: false, child: _form(state)),
                     ],
                   ),
@@ -385,53 +386,4 @@ class _Scene extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Алтан хээ
-class _Ornament extends StatelessWidget {
-  const _Ornament();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    height: 22,
-    child: ClipRect(
-      child: ColoredBox(
-        color: C.gold,
-        child: CustomPaint(painter: _OrnamentPainter(), size: Size.infinite),
-      ),
-    ),
-  );
-}
-
-class _OrnamentPainter extends CustomPainter {
-  const _OrnamentPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path();
-    // M0 18H21V4H5V13H15V9 M21 18H26, 26 тутам давтана
-    for (var i = 0; i < max(1, size.width / 26).ceil(); i++) {
-      final x = i * 26.0;
-      path
-        ..moveTo(x, 18)
-        ..lineTo(x + 21, 18)
-        ..lineTo(x + 21, 4)
-        ..lineTo(x + 5, 4)
-        ..lineTo(x + 5, 13)
-        ..lineTo(x + 15, 13)
-        ..lineTo(x + 15, 9)
-        ..moveTo(x + 21, 18)
-        ..lineTo(x + 26, 18);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = C.ink,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_OrnamentPainter oldDelegate) => false;
 }

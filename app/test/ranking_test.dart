@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:buh_app/screens/fan/wrestler_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -101,6 +102,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('+650'), findsOneWidget);
     expect(api.count('GET /wrestlers/1/points'), 1);
+    await stop(tester);
+  });
+
+  testWidgets('нээлттэй мөрөнд "Бөхийн хуудас" холбоос тэр бөхийн хуудсыг нээнэ', (tester) async {
+    final api = rankApi()
+      ..on(
+        'GET /wrestlers/1',
+        (_) => {
+          ...monhon,
+          'season': {'year': 2026, 'bouts': 0, 'wins': 0, 'losses': 0},
+        },
+      );
+    await pumpApp(tester, api);
+    await openTab(tester);
+    expect(find.text('Бөхийн хуудас'), findsNothing);
+    await tester.tap(find.text('Э.Мөнгөнхүү'));
+    await tester.pumpAndSettle();
+    expect(find.text('+650'), findsOneWidget);
+    await tester.tap(find.text('Бөхийн хуудас'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WrestlerScreen), findsOneWidget);
+    expect(api.count('GET /wrestlers/1'), 1);
     await stop(tester);
   });
 
@@ -235,6 +258,7 @@ void main() {
     await tester.tap(find.text('С.Бүргэдхүү'));
     await tester.pumpAndSettle();
     expect(tester.getBottomLeft(find.text('12/06')).dy, lessThan(565));
+    expect(tester.getBottomLeft(find.text('Бөхийн хуудас')).dy, lessThan(565));
     await stop(tester);
   });
 

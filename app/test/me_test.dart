@@ -190,6 +190,7 @@ void main() {
         expect(text, contains(part));
       }
       expect(find.text('Илгээлээ'), findsOneWidget);
+      expect(find.text('Зөвшөөрсний дараа мэдэгдэл ирнэ. Тэр хүртэл үзэгчийн хэсгийг ашиглаарай.'), findsOneWidget);
       await tap(tester, 'Ойлголоо');
       expect(find.text('Хүсэлтийг холбоо шалгаж байна'), findsOneWidget);
       await stop(tester);

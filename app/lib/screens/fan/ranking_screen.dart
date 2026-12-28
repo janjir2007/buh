@@ -406,7 +406,13 @@ class _RowState extends State<_Row> with AutomaticKeepAliveClientMixin {
               ),
             ),
           ),
-          if (open) Padding(padding: const EdgeInsets.only(bottom: 14), child: _history(context)),
+          if (open) ...[
+            _history(context),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: TextLink('Бөхийн хуудас', () => WrestlerScreen.open(context, widget.row.wrestler)),
+            ),
+          ],
         ],
       ),
     );

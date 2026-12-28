@@ -5,6 +5,7 @@ import 'config.dart';
 import 'screens/shell.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'winner_watch.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,13 +20,32 @@ Future<void> main() async {
   runApp(BuhApp(state: state));
 }
 
-class BuhApp extends StatelessWidget {
+class BuhApp extends StatefulWidget {
   final AppState state;
   const BuhApp({super.key, required this.state});
 
   @override
+  State<BuhApp> createState() => _BuhAppState();
+}
+
+class _BuhAppState extends State<BuhApp> {
+  late final _winners = WinnerWatch(widget.state);
+
+  @override
+  void initState() {
+    super.initState();
+    _winners.start();
+  }
+
+  @override
+  void dispose() {
+    _winners.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => AppScope(
-    notifier: state,
+    notifier: widget.state,
     child: MaterialApp(
       title: 'Монгол бөх',
       debugShowCheckedModeBanner: false,
@@ -33,7 +53,8 @@ class BuhApp extends StatelessWidget {
       locale: const Locale('mn'),
       supportedLocales: const [Locale('mn'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      scaffoldMessengerKey: state.messengerKey,
+      scaffoldMessengerKey: widget.state.messengerKey,
+      navigatorObservers: [_winners.routes],
       home: const Shell(),
     ),
   );

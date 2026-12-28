@@ -13,6 +13,7 @@ import '../../widgets/icons.dart';
 import '../../widgets/input_field.dart';
 import '../../widgets/select_field.dart';
 import '../../widgets/ui.dart';
+import '../../winner_watch.dart';
 
 typedef Photo = ({String name, Uint8List bytes});
 
@@ -32,7 +33,8 @@ const _titles = [('Залуу бөх', null), ('Сумын цолтой', 'sum')
 class JoinScreen extends StatefulWidget {
   const JoinScreen({super.key});
 
-  static Future<void> open(BuildContext context) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const JoinScreen()));
+  static Future<void> open(BuildContext context) =>
+      Navigator.of(context).push<void>(MaterialPageRoute(settings: noInterrupt, builder: (_) => const JoinScreen()));
 
   @override
   State<JoinScreen> createState() => _JoinScreenState();
@@ -273,7 +275,7 @@ class _JoinScreenState extends State<JoinScreen> {
           child: Text('Илгээлээ', style: ts(27, weight: w800, em: -0.02)),
         ),
         const SizedBox(height: 6),
-        Text('Зөвшөөрсний дараа мессеж ирнэ. Тэр хүртэл үзэгчийн хэсгийг ашиглаарай.', textAlign: TextAlign.center, style: ts(17)),
+        Text('Зөвшөөрсний дараа мэдэгдэл ирнэ. Тэр хүртэл үзэгчийн хэсгийг ашиглаарай.', textAlign: TextAlign.center, style: ts(17)),
         const SizedBox(height: 24),
         BigButton('Ойлголоо', color: C.blue, height: 56, onTap: () => Navigator.pop(context)),
       ],

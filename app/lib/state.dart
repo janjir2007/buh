@@ -45,13 +45,31 @@ class AppState extends ChangeNotifier {
   /// Дагадаг бөх, сануулга. Алдаа гарвал өмнөх нь хэвээр, [mineError]-т.
   Future<void> loadMine() => _loadMine();
 
+  /// Илгээсэн хүсэлтийн тоо, [follows] хэд дэх хүсэлтийн хариу вэ (0 = хараахан ирээгүй).
+  int mineSent = 0, mineAnswer = 0;
+  Future<void>? _mineRunning;
+  (String, int)? _mineKey;
+
   bool mineLoaded = false;
   ApiException? mineError;
 
-  Future<void> _loadMine() async {
-    final sent = api.token;
-    if (sent == null) return;
-    final version = _mineVersion;
+  /// Нүүр, Миний хуудас, ялалтын ажиглалт зэрэг дуудвал нэг л хүсэлт явна
+  Future<void> _loadMine() {
+    final token = api.token;
+    if (token == null) return Future.value();
+    final key = (token, _mineVersion);
+    final running = _mineRunning;
+    if (running != null && _mineKey == key) return running;
+    _mineKey = key;
+    late final Future<void> run;
+    run = _fetchMine(token, _mineVersion).whenComplete(() {
+      if (identical(_mineRunning, run)) _mineRunning = null;
+    });
+    return _mineRunning = run;
+  }
+
+  Future<void> _fetchMine(String sent, int version) async {
+    final no = ++mineSent;
     try {
       final [f, r] = await Future.wait([api.get('/me/follows'), api.get('/me/reminders')]);
       if (api.token != sent) return; // хүлээх зуур гарсан эсвэл өөр хүн нэвтэрсэн
@@ -59,6 +77,7 @@ class AppState extends ChangeNotifier {
       mineLoaded = true;
       if (version == _mineVersion) {
         follows = asList(f, Followed.new);
+        mineAnswer = no;
         reminders = asList(r, (j) => Tournament(asJson(j['tournament'])).id).toSet();
       }
     } on ApiException catch (e) {

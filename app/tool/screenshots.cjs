@@ -309,6 +309,57 @@ const PARTS = {
     await wait(900);
     await shot("75-reset-code", { rest: true });
   }],
+  // Дагасан бөх ялахад: жинхэнэ дүн, буцаалт, хоёр бөх, финал
+  winner: [16, async ({ admin, home, open, tap, shot, each, wait, login, db, compare }) => {
+    const follow = (...ids) => db(`const u = await db.User.findOne({ where: { phone: "88110001" } });
+      await db.Follow.destroy({ where: { userId: u.id } });
+      await db.Follow.bulkCreate(${JSON.stringify(ids)}.map((wrestlerId) => ({ userId: u.id, wrestlerId })));`);
+    const texts = (page) => page.locator("flt-semantics-host").innerText();
+    const see = (text) => each(({ page, width }) => page.waitForFunction((t) => document.querySelector("flt-semantics-host")?.innerText.includes(t), text, { timeout: 12_000 })
+      .catch(async () => { throw new Error(`${width}: "${text}" гарсангүй: ${(await texts(page)).slice(0, 300)}`); }));
+    const gone = () => each(({ page }) => page.waitForFunction(() => !/Яллаа!|Түрүүллээ!/.test(document.querySelector("flt-semantics-host").innerText), null, { timeout: 12_000 }));
+    const { live } = await home();
+    const [a, b] = [live.live[0], live.next[0]];
+    const win = (m) => admin("POST", `/matches/${m.id}/result`, { winnerId: m.red.id });
+    await login("88110001");
+    follow(a.red.id, b.red.id);
+    await open();
+    await tap("Чансаа"); // Нүүр, Барилдаанаас өөр таб
+    await win(a);
+    await see("Яллаа!");
+    await shot("80-winner");
+    await compare("80-winner", 2, 1);
+    await admin("POST", `/matches/${a.id}/undo`);
+    await gone();
+    await win(b);
+    await see(b.red.name);
+    await win(a); // нэг удаа гарсан тул дахин гарахгүй
+    await wait(7000);
+    await tap("Хаах");
+    await gone();
+
+    // Финал хүртэл тоглоно; финалын бөхийг дагаад, апп нээлттэй байхад нь дуусгана
+    for (;;) {
+      const t = await admin("GET", `/tournaments/${live.id}?round=current`);
+      if (!t.roundConfirmed) await admin("POST", `/tournaments/${live.id}/confirm-round`, { round: t.currentRound, drawKey: t.drawKey });
+      const left = t.rounds[0].matches.filter((m) => m.status !== "done");
+      if (t.rounds[0].matches.length === 1) {
+        follow(left[0].red.id);
+        await open();
+        await wait(1500);
+        if (await each(({ page }) => texts(page)).then((all) => all.some((x) => x.includes("Яллаа!")))) throw new Error("Хуучин ялалт гарлаа");
+        await win(left[0]);
+        await admin("POST", `/tournaments/${live.id}/finish`);
+        break;
+      }
+      for (const m of left) await win(m);
+    }
+    await see("Түрүүллээ!");
+    await shot("81-winner-final");
+    await tap("Тэмцээний дүн");
+    await gone();
+    await shot("82-winner-to-results");
+  }],
 };
 
 (async () => {

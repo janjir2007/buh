@@ -159,14 +159,29 @@ class Followed {
   final String? state;
   final int round, wins;
 
+  /// Өнөөдрийн ялалтууд, эрт нь эхэндээ (чөлөөтэй давсан орохгүй)
+  final List<Win> today;
+
   /// Дөнгөж дагасан: байдал нь дараагийн ачаалалд ирнэ
-  Followed.now(this.wrestler) : state = null, round = 0, wins = 0;
+  Followed.now(this.wrestler) : state = null, round = 0, wins = 0, today = const [];
 
   Followed(Json j)
     : wrestler = WrestlerCard(j),
       state = asJson(j['now'])['state'] as String?,
       round = _i(asJson(j['now'])['round']),
-      wins = _i(asJson(j['now'])['wins']);
+      wins = _i(asJson(j['now'])['wins']),
+      today = asList(j['wins'], Win.new);
+}
+
+/// Дагасан бөхийн нэг ялалт
+class Win {
+  final int matchId, round;
+
+  /// Финалд ялсан = тэмцээнд түрүүлсэн
+  final bool last;
+  final DateTime? finishedAt;
+
+  Win(Json j) : matchId = _i(j['matchId']), round = _i(j['round']), last = j['final'] == true, finishedAt = DateTime.tryParse(_s(j['finishedAt']));
 }
 
 /// Нэвтэрсэн хэрэглэгч: GET /me
