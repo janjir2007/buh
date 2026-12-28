@@ -7,6 +7,7 @@ import 'package:buh_app/screens/fan/winner_screen.dart';
 import 'package:buh_app/screens/fan/wrestler_screen.dart';
 import 'package:buh_app/screens/shell.dart';
 import 'package:buh_app/state.dart';
+import 'package:buh_app/widgets/ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -197,6 +198,35 @@ void main() {
       expect(find.text('Барилдсанд баярлалаа'), findsOneWidget);
       expect(find.text('Өнөөдөр ялсан бөхчүүд'), findsNothing);
       expect(find.textContaining(RegExp(r'\b0\b')), findsNothing);
+      await stop(tester);
+    });
+
+    testWidgets('хоёр өдрийн тэмцээн: бүх төлөвт "Энэ тэмцээнд", "Өнөөдөр" гэхгүй', (tester) async {
+      for (final (v, texts) in [
+        (matchDay(), ['Энэ тэмцээнд 3 бөхийг ялсан']),
+        (won(champion: true), ['Энэ тэмцээнд ялсан бөхчүүд']),
+        (day('out', {'round': 4}), ['Энэ тэмцээнд 3 давлаа', 'Энэ тэмцээнд ялсан бөхчүүд']),
+      ]) {
+        await open(tester, Bukh({...v, 'onlyToday': false}));
+        for (final t in texts) {
+          expect(find.text(t, skipOffstage: false), findsOneWidget, reason: t);
+        }
+        expect(find.textContaining('Өнөөдөр', skipOffstage: false), findsNothing);
+        await stop(tester);
+      }
+    });
+
+    testWidgets('360: "Болих" бичвэрийн доор, хайрцаг намхан, хүрэх талбай 48', (tester) async {
+      await open(tester, Bukh(matchDay(ready: true)), size: const Size(360, 640));
+      final title = tester.getRect(find.text(arrived)), off = tester.getRect(find.text('Болих'));
+      expect(off.top, greaterThan(tester.getRect(find.text('Нэрээ дуудахыг хүлээнэ үү')).bottom - 1));
+      expect(off.left, title.left);
+      expect(tester.getSize(find.ancestor(of: find.text('Болих'), matching: find.byType(Tap)).first).height, greaterThanOrEqualTo(48));
+      final box = tester.getSize(find.ancestor(of: find.text(arrived), matching: find.byType(DecoratedBox)).first);
+      expect(box.height, lessThan(95)); // өмнө нь 4 мөр, 95
+      await stop(tester);
+      await open(tester, Bukh(matchDay(ready: true)));
+      expect(tester.getRect(find.text('Болих')).left, greaterThan(tester.getRect(find.text(arrived)).right));
       await stop(tester);
     });
 

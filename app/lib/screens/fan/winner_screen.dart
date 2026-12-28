@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../labels.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/ornament.dart';
@@ -49,7 +50,7 @@ class _WinnerScreenState extends State<WinnerScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final WinView(:wrestler, :win, :count) = widget.view;
+    final WinView(:wrestler, :win) = widget.view;
     Text line(String text, double size, {FontWeight weight = FontWeight.w400, double height = 1.45}) => Text(
       text,
       textAlign: TextAlign.center,
@@ -112,7 +113,7 @@ class _WinnerScreenState extends State<WinnerScreen> with SingleTickerProviderSt
                                   const SizedBox(width: 10),
                                   Flexible(
                                     child: Text(
-                                      'Өнөөдөр ${_nth(count)} ялалт',
+                                      '${sinceText(win.onlyToday)} ${_nth(win.count)} ялалт',
                                       style: ts(17, weight: w600, color: C.ink),
                                     ),
                                   ),

@@ -53,6 +53,9 @@ String accusative(String name) {
   return [base, back && !RegExp(r'[жчшгкиь]$').hasMatch(low) ? 'ыг' : 'ийг'].join();
 }
 
+/// Ялалтын тооны өмнөх үг: бүгд өнөөдрийнх эсэхийг сервер хэлнэ (Улсын наадам хоёр өдөр)
+String sinceText(bool onlyToday) => onlyToday ? 'Өнөөдөр' : 'Энэ тэмцээнд';
+
 /// Мэдээлэл хэр хуучин: "Саяны", "3 минутын өмнөх", "2 цагийн өмнөх"
 String agoText(Duration d) {
   if (d.inMinutes < 1) return 'Саяны';

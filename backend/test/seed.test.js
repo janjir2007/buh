@@ -123,7 +123,7 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   const hidden = await get(`/api/app/tournaments/${id}`);
   assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.round.round, hidden.next.length, hidden.remaining], [5, false, 4, 4, 0, 4]);
   assert.equal((await get('/api/app/home')).live.next.length, 0);
-  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id, wins: 4 });
+  assert.deepEqual((await get(`/api/app/wrestlers/${home.wrestler.id}`)).now, { state: 'advanced', round: 5, tournamentId: id, wins: 4, onlyToday: true });
 
   const post = (action, body) => h.api('POST', `/api/admin/tournaments/${id}/${action}`, { token: admin, body });
   const draw = (await h.api('GET', `/api/admin/tournaments/${id}?round=current`, { token: admin })).body;

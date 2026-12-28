@@ -361,7 +361,7 @@ const PARTS = {
     await shot("82-winner-to-results");
   }],
   // Бөхийн нүүр: 4 төлөв, "Ирлээ" админд хүртэл, интернэтгүй, эрх хаагдах
-  bukh: [17, async ({ admin, home, open, tap, shot, each, wait, login, block, hang, unblock, offline, reply, quiet, compare }) => {
+  bukh: [17, async ({ admin, home, db, open, tap, shot, each, wait, login, block, hang, unblock, offline, reply, quiet, compare }) => {
     const see = (text, ms = 12_000) => each(({ page, width }) => page.waitForFunction((t) => {
       const root = document.querySelector("flt-semantics-host");
       return [root?.innerText, ...[...root?.querySelectorAll("[aria-label]") ?? []].map((e) => e.getAttribute("aria-label"))].join(" ").includes(t);
@@ -429,6 +429,14 @@ const PARTS = {
     await admin("POST", `/matches/${next.id}/result`, { winnerId: next.red.id === me.id ? next.blue.id : next.red.id });
     await see("Өнөөдөр 4 давлаа");
     await shot("98-bukh-out", { rest: true });
+
+    // Хоёр өдрийн тэмцээн: эхний 2 даваа өчигдөр, дараа нь бүгд өчигдөр (тэмцээн дуусаагүй хэвээр)
+    const yesterday = (where) => db(`await db.Match.update({ finishedAt: new Date(Date.now() - 24 * 3600e3) }, { where: { tournamentId: ${live.id}, status: "done"${where} } });`);
+    yesterday(", round: [1, 2]");
+    await see("Энэ тэмцээнд 4 давлаа", 35_000);
+    await shot("98-bukh-out-two-days");
+    yesterday("");
+    await see("Дараагийн тэмцээн", 35_000);
 
     await quiet(live.id);
     await open();

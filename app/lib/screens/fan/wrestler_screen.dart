@@ -230,7 +230,7 @@ class _Record extends StatelessWidget {
         if (w.naadam.isNotEmpty) _Section('Улсын наадамд', children: [for (final n in w.naadam) _NaadamRow(n)]),
         if (w.beatenToday.isNotEmpty)
           _Section(
-            'Өнөөдөр хэнийг ялсан бэ?',
+            '${sinceText(w.onlyToday)} хэнийг ялсан бэ?',
             top: 18,
             gap: 0,
             children: [

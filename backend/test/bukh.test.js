@@ -114,3 +114,73 @@ test('тэр өдөр өөр амьд тэмцээнтэй бол түүнийх
   now = await home(token);
   assert.deepEqual([now.state, now.tournament.id], ['match_day', second.id]);
 });
+
+/* ---------- Хоёр өдрийн тэмцээн (Улсын наадам) ---------- */
+
+const play = async (t, winners) => {
+  await t.reload();
+  for (const m of await current(t)) await bracket.setResult(m.id, winners.includes(m.blueId) ? m.blueId : m.redId);
+  await t.reload();
+};
+const seen = ({ state, champion, beatenToday, onlyToday }) => ({ state, champion, wins: beatenToday?.length, onlyToday });
+
+// 1-р өдөр 2 даваа, шөнө, 2-р өдөр 3-р даваа (финал). УБ цаг = Z + 8.
+test('хоёр өдрийн тэмцээн: хасагдсан нь тэр өдөртөө, үлдсэн нь шөнөжин хэвээр; хоёр өдрийн ялалт бол "Өнөөдөр" биш', async () => {
+  h.at('2026-07-11T04:00:00Z');
+  const { t, m, me, token } = await cup(8, { date: '2026-07-11' });
+  const loser = await db.Wrestler.findByPk(m.blueId);
+  const lost = await linked(loser);
+  await play(t, [me.id]);
+  assert.deepEqual(seen(await home(lost)), { state: 'out', champion: undefined, wins: 0, onlyToday: true });
+  await bracket.confirmRound(t.id);
+  assert.deepEqual(seen(await home(token)), { state: 'match_day', champion: undefined, wins: 1, onlyToday: true });
+  await play(t, [me.id]);
+  const half = (await db.Match.findAll({ where: { tournamentId: t.id, round: 2 } })).find((x) => x.winnerId !== me.id);
+  assert.deepEqual(seen(await home(token)), { state: 'won', champion: false, wins: 2, onlyToday: true });
+
+  h.at('2026-07-11T15:59:00Z');
+  assert.equal((await home(lost)).state, 'out');
+  // Шөнө 00:01
+  h.at('2026-07-11T16:01:00Z');
+  assert.equal((await home(lost)).state, 'normal');
+  assert.deepEqual(seen(await home(token)), { state: 'won', champion: false, wins: 2, onlyToday: false });
+  await bracket.confirmRound(t.id);
+  assert.deepEqual(seen(await home(token)), { state: 'match_day', champion: undefined, wins: 2, onlyToday: false });
+
+  // 2-р өдөр
+  h.at('2026-07-12T04:00:00Z');
+  const [final] = await current(t);
+  const other = await db.Wrestler.findByPk(final.redId === me.id ? final.blueId : final.redId);
+  assert.ok(half);
+  const second = await linked(other);
+  await bracket.setResult(final.id, me.id);
+  assert.deepEqual(seen(await home(token)), { state: 'won', champion: true, wins: 3, onlyToday: false });
+  assert.deepEqual(seen(await home(second)), { state: 'out', champion: undefined, wins: 2, onlyToday: false });
+  assert.equal((await home(lost)).state, 'normal');
+  const page = (await api('GET', `/api/app/wrestlers/${me.id}`)).body;
+  assert.deepEqual([page.beatenToday.length, page.onlyToday, page.lastDate], [3, false, '2026-07-12']);
+
+  // Ажилтан тэмцээнийг хэзээ ч дуусгаагүй
+  await t.reload();
+  assert.equal(t.status, 'live');
+  h.at('2026-07-12T16:01:00Z');
+  for (const x of [token, second, lost]) assert.equal((await home(x)).state, 'normal');
+  // Маргааш нь дуусгасан ч буцаж гарч ирэхгүй
+  await bracket.finish(t.id);
+  for (const x of [token, second]) assert.equal((await home(x)).state, 'normal');
+});
+
+test('хаягдсан тэмцээн дараагийнхыг нь халхлахгүй: үлдсэн тэмцээн нь өнөөдөр хасагдсанаас түрүүлнэ', async () => {
+  h.at('2026-07-11T04:00:00Z');
+  const { t, me, token } = await cup(4, { date: '2026-07-11' });
+  await play(t, [me.id]);
+  h.at('2026-07-12T04:00:00Z');
+  const { t: b } = await h.tournament({ n: 1, date: '2026-07-12' });
+  await db.Entry.create({ tournamentId: b.id, wrestlerId: me.id, status: 'approved' });
+  await h.begin(b.id);
+  await b.reload();
+  assert.deepEqual([(await home(token)).state, (await home(token)).tournament.id], ['match_day', b.id]);
+  const [m] = await current(b);
+  await bracket.setResult(m.id, m.redId === me.id ? m.blueId : m.redId);
+  assert.deepEqual([(await home(token)).state, (await home(token)).tournament.id], ['won', t.id]);
+});

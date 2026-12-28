@@ -437,7 +437,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
             ),
           ),
         ),
-      if (h.beatenToday.isNotEmpty) _Section('Өнөөдөр ${h.beatenToday.length} бөхийг ялсан', gap: 12, top: 24, [_Beaten(h)]),
+      if (h.beatenToday.isNotEmpty) _Section('${sinceText(h.onlyToday)} ${h.beatenToday.length} бөхийг ялсан', gap: 12, top: 24, [_Beaten(h)]),
       const _End(),
     ];
   }
@@ -498,7 +498,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
       else
         _Band('$next-р даваанд гарлаа', sub: h.beaten == null ? 'Энэ даваанд чөлөөтэй давлаа' : '${accusative(h.beaten!.name)} давлаа'),
       if (h.champion)
-        _Section('Өнөөдөр ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
+        _Section('${sinceText(h.onlyToday)} ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
       else
         _Section('Одоо юу болох вэ?', gap: 0, top: 22, [
           // Мэдэгдэл ажилласны дараа (Prompt 5): "Тодрох үед танд мэдэгдэл очно"
@@ -514,10 +514,10 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
   List<Widget> _out(BukhHome h) {
     final n = h.beatenToday.length;
     return [
-      _hero(h, n > 0 ? 'Өнөөдөр $n давлаа' : 'Барилдсанд баярлалаа'),
+      _hero(h, n > 0 ? '${sinceText(h.onlyToday)} $n давлаа' : 'Барилдсанд баярлалаа'),
       _Band(h.tournament),
       if (n > 0)
-        _Section('Өнөөдөр ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
+        _Section('${sinceText(h.onlyToday)} ялсан бөхчүүд', gap: 12, top: 22, [_Beaten(h), _progress])
       else
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _progress),
       const _End(),
@@ -674,52 +674,70 @@ class _DoneBox extends StatelessWidget {
   const _DoneBox(this.title, this.sub, {this.busy = false, this.onCancel});
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => LayoutBuilder(
+    // Нарийн утас, том үсэг: "Болих" бичвэрийн доор
+    builder: (context, box) => _box(below: onCancel != null && box.maxWidth < 340 * MediaQuery.textScalerOf(context).scale(1)),
+  );
+
+  Widget _box({required bool below}) => Semantics(
     liveRegion: true,
     container: true,
     child: Container(
       constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+      padding: below ? const EdgeInsets.fromLTRB(16, 8, 12, 0) : const EdgeInsets.fromLTRB(16, 6, 6, 6),
       decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(14)),
       child: Row(
         children: [
           const AppIcon(Ic.check, size: 28, color: Colors.white),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: ts(17, weight: w700, height: 1.3, color: Colors.white),
-                ),
-                Text(sub, style: ts(15, height: 1.3, color: Colors.white)),
-              ],
-            ),
+            child: below
+                ? Stack(
+                    children: [
+                      Padding(padding: const EdgeInsets.only(bottom: 34), child: _text),
+                      // Хүрэх талбай 48 хэвээр, дээд хэсэг нь бичвэртэй давхцана
+                      Positioned(left: 0, bottom: 0, child: _cancel(Alignment.bottomLeft, const EdgeInsets.only(right: 24, bottom: 10))),
+                    ],
+                  )
+                : _text,
           ),
-          if (onCancel != null)
-            Tap(
-              onTap: busy ? null : onCancel,
-              radius: 12,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48, maxWidth: 110),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    busy ? 'Илгээж байна…' : 'Болих',
-                    textAlign: TextAlign.center,
-                    style: ts(
-                      16,
-                      weight: w700,
-                      height: 1.25,
-                      color: Colors.white,
-                    ).copyWith(decoration: busy ? null : TextDecoration.underline, decorationColor: Colors.white),
-                  ),
-                ),
-              ),
-            ),
+          if (onCancel != null && !below) _cancel(Alignment.center, const EdgeInsets.symmetric(horizontal: 12)),
         ],
+      ),
+    ),
+  );
+
+  Widget get _text => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: ts(17, weight: w700, height: 1.3, color: Colors.white),
+      ),
+      Text(sub, style: ts(15, height: 1.3, color: Colors.white)),
+    ],
+  );
+
+  Widget _cancel(Alignment at, EdgeInsets padding) => Tap(
+    onTap: busy ? null : onCancel,
+    radius: 12,
+    child: Container(
+      constraints: BoxConstraints(minHeight: 48, maxWidth: at == Alignment.center ? 110 : double.infinity),
+      padding: padding,
+      child: Align(
+        alignment: at,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          busy ? 'Илгээж байна…' : 'Болих',
+          textAlign: TextAlign.center,
+          style: ts(
+            16,
+            weight: w700,
+            height: 1.25,
+            color: Colors.white,
+          ).copyWith(decoration: busy ? null : TextDecoration.underline, decorationColor: Colors.white),
+        ),
       ),
     ),
   );
@@ -825,7 +843,7 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// Өнөөдөр ялсан бөхчүүд, 1-р даваанаас нь эхлээд
+/// Энэ тэмцээнд ялсан бөхчүүд, 1-р даваанаас нь эхлээд
 class _Beaten extends StatelessWidget {
   final BukhHome h;
   const _Beaten(this.h);

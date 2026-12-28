@@ -127,13 +127,13 @@ class WinnerWatch with WidgetsBindingObserver {
     for (final f in _state.follows) {
       if (f.wrestler.id == _state.wrestlerId) continue;
       final baseline = _known.add(f.wrestler.id);
-      for (final (i, win) in f.today.indexed) {
+      for (final win in f.recentWins) {
         final key = (win.matchId, f.wrestler.id);
         current.add(key);
         if (!_seen.add(key) || baseline) continue;
         final at = win.finishedAt;
         if (now != null && at != null && now.difference(at) > _fresh) continue;
-        found.add(WinView(f.wrestler, win, i + 1));
+        found.add(WinView(f.wrestler, win));
       }
     }
     _known.retainAll(_state.follows.map((f) => f.wrestler.id).toSet());
@@ -253,12 +253,11 @@ class _Routes extends NavigatorObserver {
   }
 }
 
-/// Нэг ялалтыг харуулахад хэрэгтэй бүхэн. [count]: өнөөдөр хэд дэх ялалт.
+/// Нэг ялалтыг харуулахад хэрэгтэй бүхэн
 class WinView {
   final WrestlerCard wrestler;
   final Win win;
-  final int count;
-  const WinView(this.wrestler, this.win, this.count);
+  const WinView(this.wrestler, this.win);
 
   (int, int) get key => (win.matchId, wrestler.id);
 }

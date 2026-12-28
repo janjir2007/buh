@@ -368,7 +368,7 @@ class _FollowedRow extends StatelessWidget {
     final (text, color) = switch (f) {
       Followed(state: 'live') => ('Одоо барилдаж байна', C.error),
       Followed(state: 'out') => ('Хасагдсан', C.mute),
-      Followed(:final wins) when wins > 0 => ('Өнөөдөр $wins ялалт', C.mute),
+      Followed(:final wins) when wins > 0 => ('${sinceText(f.onlyToday)} $wins ялалт', C.mute),
       _ => ('${f.round}-р даваанд', C.mute),
     };
     return Tap(

@@ -2,7 +2,7 @@ const router = require('express').Router();
 const { Op, col } = require('sequelize');
 const { Entry, Match, ProfileChange, Title, TitleRequest, Tournament } = require('../../models');
 const bracket = require('../../services/bracket');
-const { clock, today } = require('../../services/dates');
+const { clock, isToday } = require('../../services/dates');
 const { notFound } = require('../../services/errors');
 const { withPrivate } = require('../../services/files');
 const { pointHistory, rankOf } = require('../../services/ranking');
@@ -12,7 +12,7 @@ const { cancelEntry, submitEntry, submitProfileChange, submitTitle } = require('
 const { sides, matchesOf, upcoming, withCounts } = require('../../services/tournaments');
 const { validate, parseId } = require('../../services/validate');
 const { bio, card, matchView, titleView, tournamentView } = require('../../services/views');
-const { bouts, nextTitle, titlesOf } = require('../../services/wrestlers');
+const { beatenIn, bouts, nextTitle, titlesOf } = require('../../services/wrestlers');
 const upload = require('../../middleware/upload');
 
 // Зөвхөн req.wrestler буюу нэвтэрсэн бөхийн өөрийнх нь мэдээлэл. Бөхийн id-г хүсэлтээс хэзээ ч уншихгүй.
@@ -26,10 +26,12 @@ async function upcomingFor(wrestlerId) {
   return list.map((t) => ({ ...t, entry: entryView(entries.filter((e) => e.tournamentId === t.id).at(-1)) }));
 }
 
-// Миний өнөөдрийн хамгийн сүүлийн барилдаан.
-// Дууссан тэмцээнийх УБ цагаар тэр өдрийн эцэс хүртэл үлдэнэ, амьд тэмцээнтэй бол тэр нь эхэнд.
+// Бөхийн нүүрт харуулах барилдаан: тэмцээн бүрийн сүүлийнхээс нь.
+// - Үлдсэн бөх (барилдах, эсвэл давсан) тэмцээн үргэлжилж байхад шөнөжин хэвээр.
+// - Хасагдсан, түрүүлсэн нь сүүлийн барилдааныхаа өдрийн эцэс хүртэл (УБ), ажилтан тэмцээнийг дуусгаагүй ч.
+// - Олон бол: барилдах нь, дараа нь давсан нь, дараа нь өнөөдөр хасагдсан, түрүүлсэн нь.
 // Батлаагүй давааны оноолтыг харуулахгүй: тэр хүртэл "Та яллаа" хэвээр.
-async function lastToday(id) {
+async function lastMatch(id) {
   const dayAgo = new Date(clock.now().getTime() - 24 * 3600 * 1000);
   const rows = await Match.findAll({
     where: { [Op.or]: [{ redId: id }, { blueId: id }], round: { [Op.lte]: col('tournament.confirmed_round') } },
@@ -41,16 +43,26 @@ async function lastToday(id) {
   // Тэмцээн бүрээс зөвхөн сүүлийн даваа: түүнээс өмнөх нь үргэлж дууссан
   const last = rows.filter((m, i) => rows.findIndex((x) => x.tournamentId === m.tournamentId) === i);
   const live = last.filter((m) => m.tournament.status === 'live');
-  return live.find((m) => m.status !== 'done') ?? live[0]
-    ?? last.find((m) => m.tournament.status === 'finished' && today(m.tournament.finishedAt) === today()) ?? null;
+  const fighting = live.find((m) => m.status !== 'done');
+  if (fighting) return { last: fighting, champion: false };
+
+  const ended = [];
+  for (const m of [...live, ...last.filter((x) => x.tournament.status !== 'live')]) {
+    const won = m.winnerId === id;
+    const champion = won && m.round === m.tournament.currentRound
+      && await Match.count({ where: { tournamentId: m.tournamentId, round: m.round } }) === 1;
+    if (won && !champion && m.tournament.status === 'live') return { last: m, champion };
+    if (isToday(m.finishedAt)) ended.push({ last: m, champion });
+  }
+  return ended[0] ?? null;
 }
 
 async function matchDay(id) {
-  const last = await lastToday(id);
-  if (!last) return null;
+  const found = await lastMatch(id);
+  if (!found) return null;
+  const { last, champion } = found;
   const { tournament } = last;
-  const played = await bouts(id, { tournamentId: tournament.id, limit: 20 });
-  const base = { tournament: tournamentView(tournament), beatenToday: played.filter((b) => b.won) };
+  const base = { tournament: tournamentView(tournament), ...await beatenIn(id, tournament.id) };
   if (last.status !== 'done') {
     const round = await matchesOf(tournament.id, { round: last.round });
     const mine = last.redId === id;
@@ -69,8 +81,6 @@ async function matchDay(id) {
   if (last.winnerId !== id) {
     return { state: 'out', ...base, round: last.round, lostTo: card(last.redId === id ? last.blue : last.red) };
   }
-  const champion = last.round === tournament.currentRound
-    && await Match.count({ where: { tournamentId: tournament.id, round: last.round } }) === 1;
   return {
     state: 'won',
     ...base,

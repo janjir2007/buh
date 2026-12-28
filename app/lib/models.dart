@@ -159,29 +159,43 @@ class Followed {
   final String? state;
   final int round, wins;
 
-  /// Өнөөдрийн ялалтууд, эрт нь эхэндээ (чөлөөтэй давсан орохгүй)
-  final List<Win> today;
+  /// [wins] бүгд өнөөдрийнх
+  final bool onlyToday;
+
+  /// Явагдаж буй (өнөөдөр дууссан) тэмцээний ялалтууд, эрт нь эхэндээ (чөлөөтэй давсан орохгүй)
+  final List<Win> recentWins;
 
   /// Дөнгөж дагасан: байдал нь дараагийн ачаалалд ирнэ
-  Followed.now(this.wrestler) : state = null, round = 0, wins = 0, today = const [];
+  Followed.now(this.wrestler) : state = null, round = 0, wins = 0, onlyToday = true, recentWins = const [];
 
   Followed(Json j)
     : wrestler = WrestlerCard(j),
       state = asJson(j['now'])['state'] as String?,
       round = _i(asJson(j['now'])['round']),
       wins = _i(asJson(j['now'])['wins']),
-      today = asList(j['wins'], Win.new);
+      onlyToday = asJson(j['now'])['onlyToday'] != false,
+      recentWins = asList(j['wins'], Win.new);
 }
 
 /// Дагасан бөхийн нэг ялалт
 class Win {
   final int matchId, round;
 
+  /// Хэд дэх ялалт: [onlyToday] бол өнөөдрийн, үгүй бол энэ тэмцээний
+  final int count;
+  final bool onlyToday;
+
   /// Финалд ялсан = тэмцээнд түрүүлсэн
   final bool last;
   final DateTime? finishedAt;
 
-  Win(Json j) : matchId = _i(j['matchId']), round = _i(j['round']), last = j['final'] == true, finishedAt = DateTime.tryParse(_s(j['finishedAt']));
+  Win(Json j)
+    : matchId = _i(j['matchId']),
+      round = _i(j['round']),
+      count = _i(j['count']),
+      onlyToday = j['onlyToday'] != false,
+      last = j['final'] == true,
+      finishedAt = DateTime.tryParse(_s(j['finishedAt']));
 }
 
 /// Нэвтэрсэн хэрэглэгч: GET /me
@@ -213,7 +227,10 @@ class WrestlerPage {
   final int seasonYear, bouts, wins, losses;
   final List<Naadam> naadam;
   final List<({int year, String title})> titles;
+
+  /// Явагдаж буй тэмцээнд ялсан бөхчүүд. [onlyToday]: бүгд өнөөдрийнх.
   final List<({int round, WrestlerCard opponent})> beatenToday;
+  final bool onlyToday;
 
   /// Явагдаж буй тэмцээнд орсон
   final bool inLive;
@@ -235,6 +252,7 @@ class WrestlerPage {
       naadam = asList(j['naadam'], Naadam.new),
       titles = asList(j['titles'], (t) => (year: _i(t['year']), title: _s(asJson(t['title'])['name']))),
       beatenToday = asList(j['beatenToday'], (b) => (round: _i(b['round']), opponent: WrestlerCard(asJson(b['opponent'])))),
+      onlyToday = j['onlyToday'] != false,
       inLive = j['now'] is Map;
 }
 
@@ -259,6 +277,9 @@ class BukhHome {
   final int round, ahead;
   final int? matchId, nextRound;
   final bool fighting, ready, champion;
+
+  /// [beatenToday] бүгд өнөөдрийнх (үгүй бол "Энэ тэмцээнд")
+  final bool onlyToday;
   final WrestlerCard? opponent, beaten;
   final String? opponentCutout;
   final List<MatchInfo> now;
@@ -285,6 +306,7 @@ class BukhHome {
       fighting = asJson(j['match'])['status'] == 'live',
       ready = j['readyAt'] != null,
       champion = j['champion'] == true,
+      onlyToday = j['onlyToday'] != false,
       opponent = WrestlerCard.orNull(asJson(j['match'])['opponent']),
       opponentCutout = asJson(asJson(j['match'])['opponent'])['cutout'] as String?,
       beaten = WrestlerCard.orNull(j['beaten']),

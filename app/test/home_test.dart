@@ -88,7 +88,11 @@ void main() {
           },
           {
             ...tengis,
-            'now': {'state': 'advanced', 'round': 5, 'wins': 4, 'tournamentId': 1},
+            'now': {'state': 'advanced', 'round': 5, 'wins': 4, 'tournamentId': 1, 'onlyToday': true},
+          },
+          {
+            ...card(8, 'Г.Сүлдбаатар'),
+            'now': {'state': 'advanced', 'round': 5, 'wins': 2, 'tournamentId': 1, 'onlyToday': false},
           },
           {...chuluun, 'now': null},
         ],
@@ -100,6 +104,7 @@ void main() {
       expect(find.text('Өөр 1 барилдаан болж байна'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Өнөөдөр 4 ялалт'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Миний дагадаг бөх'), findsOneWidget);
+      expect(find.text('Энэ тэмцээнд 2 ялалт', skipOffstage: false), findsOneWidget);
       expect(find.text('Хасагдсан'), findsNothing);
       await stop(tester);
     });
