@@ -73,6 +73,8 @@ svg { flex: none; }
 .list .info { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .list .info strong { display: block; font-size: 19px; line-height: 1.3; }
 .list .info span, .list .info div { color: var(--mute); font-size: 16px; }
+.list .info .pill { color: var(--ink); font-size: 15px; }
+.list .info .pill.blue { color: #fff; }
 .list a.info { color: inherit; text-decoration: none; }
 .list a.info:hover strong { color: var(--blue); }
 .done-yes { color: var(--blue); font-weight: 700; }

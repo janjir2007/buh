@@ -1,8 +1,10 @@
 // 4 төрлийн хүсэлт: илгээх, болих, батлах, татгалзах.
 const { Entry, Match, ProfileChange, RoleRequest, Title, TitleRequest, User, Wrestler, WrestlerTitle } = require('../models');
 const { lockTournament } = require('./bracket');
+const { confirmPassword, currentRule } = require('./auth');
 const { clock, today } = require('./dates');
 const { ApiError, bad, conflict, notFound } = require('./errors');
+const { useCode } = require('./sms');
 const { validate } = require('./validate');
 const { registrationState } = require('./views');
 const audit = require('./audit');
@@ -30,14 +32,24 @@ function submitEntry(wrestlerId, tournamentId) {
   });
 }
 
-// Өөрөө болих: оноолт хийгдэх хүртэл
-function cancelEntry(wrestlerId, tournamentId) {
+// Оноолт хийгдэхээс өмнөх тэмцээнүүд: бөх бүртгэлээ өөрөө болиулж болно
+async function cancellable(tournaments) {
+  const ids = tournaments.filter((t) => ['registration', 'closed'].includes(t.status)).map((t) => t.id);
+  const drawn = await Match.findAll({ where: { tournamentId: ids }, attributes: ['tournamentId'], group: ['tournamentId'], raw: true });
+  return new Set(ids.filter((id) => !drawn.some((m) => m.tournamentId === id)));
+}
+
+// Өөрөө болих: оноолт хийгдэх хүртэл. seen: апп дээр харагдаж байсан төлөв. Энэ хооронд зөвшөөрсөн бол асуулгүй хасахгүй.
+function cancelEntry(wrestlerId, tournamentId, seen) {
   return tx(null, async (transaction) => {
     const t = await lockTournament(tournamentId, transaction);
     const entry = await Entry.findOne({ where: { tournamentId, wrestlerId, status: ['pending', 'approved'] }, transaction });
     if (!entry) throw notFound('Танд болих хүсэлт алга.');
-    if (!['registration', 'closed'].includes(t.status)) throw conflict('Тэмцээн эхэлсэн тул болих боломжгүй.');
-    await assertNotDrawn(tournamentId, transaction);
+    if (!['registration', 'closed'].includes(t.status)) throw conflict('Тэмцээн эхэлсэн тул болих боломжгүй. Холбоонд хандана уу.');
+    if (await Match.count({ where: { tournamentId }, transaction })) throw conflict('Оноолт хийгдсэн тул болих боломжгүй. Холбоонд хандана уу.');
+    if (seen && seen !== entry.status) throw conflict('Таны бүртгэл өөрчлөгдсөн байна. Шалгаад дахин оролдоно уу.');
+    // Зөвшөөрсөн бөх жагсаалтаас алга болоход ажилтан учрыг нь олно
+    if (entry.status === 'approved') await audit(null, 'entry_cancel', 'tournament', tournamentId, { wrestlerId }, transaction);
     await entry.destroy({ transaction });
   });
 }
@@ -164,16 +176,61 @@ const assertPhoneFree = async (phone, transaction) => {
   if (await User.count({ where: { phone }, transaction })) throw conflict('Энэ утасны дугаар бүртгэлтэй байна.');
 };
 
-async function submitProfileChange(wrestler, user, body) {
+// { field, value } эсвэл { changes: [{ field, value }] }
+const changesOf = (body) => (body?.changes === undefined ? [body] : body.changes);
+// Хүсэлт доторх шинэ утасны дугаар, байхгүй бол undefined
+const phoneIn = (body) => {
+  const list = changesOf(body);
+  const row = Array.isArray(list) && list.find((c) => c?.field === 'phone');
+  return row ? row.value ?? '' : undefined;
+};
+
+// Шинэ дугаар руу код илгээхээс өмнө: мессеж мөнгөтэй, буруу дугаар руу илгээхгүй
+async function assertPhoneChange(wrestler, user, phone) {
+  if (user.phone === phone) throw bad('Шинэ утга одоогийнхтой ижил байна.');
+  if (await ProfileChange.count({ where: { wrestlerId: wrestler.id, field: 'phone', status: 'pending' } })) throw conflict('Энэ мэдээллийг засах хүсэлт хянагдаж байна.');
+  await assertPhoneFree(phone);
+}
+
+// verifiedPhone: энэ transaction-д кодоор баталгаажсан дугаар. Түүнгүй бол утасны хүсэлт үүсэхгүй.
+async function submitProfileChange(wrestler, user, body, transaction, verifiedPhone = null) {
   const { field } = validate(body, { field: { label: 'Талбар', required: true, enum: Object.keys(FIELD_RULES) } });
   const { value } = validate(body, { value: FIELD_RULES[field] });
   const old = String((field === 'phone' ? user.phone : wrestler[field]) ?? '');
+  if (field === 'phone' && value !== verifiedPhone) throw bad('Шинэ дугаараа мессежийн кодоор баталгаажуулна уу.');
   if (old === String(value)) throw bad('Шинэ утга одоогийнхтой ижил байна.');
-  if (await ProfileChange.count({ where: { wrestlerId: wrestler.id, field, status: 'pending' } })) {
+  if (await ProfileChange.count({ where: { wrestlerId: wrestler.id, field, status: 'pending' }, transaction })) {
     throw conflict('Энэ мэдээллийг засах хүсэлт хянагдаж байна.');
   }
-  if (field === 'phone') await assertPhoneFree(value);
-  return ProfileChange.create({ wrestlerId: wrestler.id, field, oldValue: old, newValue: String(value) });
+  if (field === 'phone') await assertPhoneFree(value, transaction);
+  return ProfileChange.create({ wrestlerId: wrestler.id, field, oldValue: old, newValue: String(value), verifiedUserId: field === 'phone' ? user.id : null }, { transaction });
+}
+
+// Хэдэн талбарыг хамт (нутаг = аймаг, сум): бүгд эсвэл юу ч биш
+async function submitProfileChanges(wrestlerId, user, body) {
+  const changes = changesOf(body);
+  if (!Array.isArray(changes) || !changes.length || changes.length > Object.keys(FIELD_RULES).length) throw bad('Илгээсэн мэдээлэл буруу байна.');
+  if (new Set(changes.map((c) => c?.field)).size !== changes.length) throw bad('Нэг мэдээллийг хоёр удаа илгээсэн байна.');
+  const save = (verified) => async (transaction) => {
+    const w = await lockWrestler(wrestlerId, transaction);
+    const rows = [];
+    for (const c of changes) rows.push(await submitProfileChange(w, user, c, transaction, verified));
+    return rows;
+  };
+  if (phoneIn(body) === undefined) return tx(null, save());
+  // Утас: одоогийн нууц үг, шинэ дугаарт очсон код. Аль нэг нь буруу бол юу ч хадгалахгүй.
+  const { phone } = validate({ phone: phoneIn(body) }, { phone: FIELD_RULES.phone });
+  if (user.passwordHash) await confirmPassword(user, validate(body, { password: currentRule }).password);
+  const { code } = validate(body, { code: { label: 'Код', required: true, max: 10 } });
+  return useCode(phone, 'phone', code, save(phone));
+}
+
+// Талбар (key) бүрийн сүүлийн хүсэлт. Татгалзсаныг сар харуулна. rows: шинэ нь эхэндээ.
+const NOTICE = 30 * 24 * 3600 * 1000;
+function latestRequests(rows, key) {
+  const seen = new Set();
+  return rows.filter((r) => !seen.has(r[key]) && seen.add(r[key])).filter((r) => r.status === 'pending'
+    || (r.status === 'rejected' && clock.now() - r.decidedAt < NOTICE));
 }
 
 /* ---------- Шийдэх ---------- */
@@ -191,6 +248,9 @@ async function grantTitle(w, { titleId, year, naadam }, transaction) {
   if (!current || next.order > current.order) await w.update({ titleId }, { transaction });
   return row;
 }
+
+// Одоо холбоотой байгаа хэрэглэгч нь өөрөө кодоор баталсан эсэх
+const phoneVerified = (change, wrestler) => change.verifiedUserId !== null && change.verifiedUserId === wrestler.userId;
 
 // Төрөл бүр: Model, approve (мөр түгжээтэй үед ажиллана), before (түүнээс өмнө авах түгжээ)
 const TYPES = {
@@ -239,6 +299,8 @@ const TYPES = {
       if (field === 'phone') {
         const user = w.userId && await User.findByPk(w.userId, { transaction });
         if (!user) throw conflict('Бөх апп-ын хэрэглэгчтэй холбогдоогүй байна.');
+        // Дугаарын эзэн нууц үг сэргээж нэвтэрч чаддаг тул баталгаажаагүй дугаарыг хэзээ ч тавихгүй
+        if (!phoneVerified(change, w)) throw conflict('Шинэ дугаарыг мессежийн кодоор баталгаажуулаагүй тул зөвшөөрөх боломжгүй. Татгалзвал бөх апп-аас дахин илгээнэ.');
         await assertPhoneFree(newValue, transaction);
         await user.update({ phone: newValue }, { transaction });
       } else {
@@ -268,5 +330,5 @@ async function decide(type, id, { approve, reason = '', admin, options = {} }) {
 }
 
 module.exports = {
-  TYPES, FIELD_RULES, approvedCount, submitEntry, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, addTitle, removeTitle, submitProfileChange, decide,
+  TYPES, FIELD_RULES, approvedCount, submitEntry, cancellable, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, addTitle, removeTitle, submitProfileChange, submitProfileChanges, assertPhoneChange, phoneIn, phoneVerified, latestRequests, NOTICE, decide,
 };

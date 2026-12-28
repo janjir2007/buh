@@ -59,6 +59,23 @@ test("title and profile change: approve shows old → new and changes the wrestl
   expect([items[0].weight, items[0].title.name]).toEqual([107, "Улсын харцага"]);
 });
 
+test("phone change: only a number proved with a code can be approved, the old request says why", async ({ page }, info) => {
+  await loginAs(page, "/requests?tab=profiles", STAFF);
+  const row = (name: string) => page.locator(".list li", { hasText: `${name} ${info.project.name}` });
+
+  await expect(row("Ү.Кодтой").getByText("Дугаар баталгаажсан", { exact: true })).toBeVisible();
+  await row("Ү.Кодтой").getByRole("button", { name: "Зөвшөөрөх" }).click();
+  await expect(row("Ү.Кодтой")).toHaveCount(0);
+
+  await expect(row("Ү.Кодгүй").getByText("Дугаар баталгаажаагүй", { exact: true })).toBeVisible();
+  await expect(row("Ү.Кодгүй")).toContainText("зөвшөөрөх боломжгүй");
+  await expect(row("Ү.Кодгүй").getByRole("button", { name: "Зөвшөөрөх" })).toBeDisabled();
+  await row("Ү.Кодгүй").getByRole("button", { name: "Татгалзах" }).click();
+  await dialog(page).getByLabel(/Шалтгаан/).fill("Дугаараа кодоор баталгаажуулж дахин илгээнэ үү");
+  await dialog(page).getByRole("button", { name: "Татгалзах" }).click();
+  await expect(row("Ү.Кодгүй")).toHaveCount(0);
+});
+
 test("many open tournaments: capacity follows the chosen one", async ({ page }) => {
   const t = await makeTournament(3, { close: false });
   await loginAs(page, "/requests");

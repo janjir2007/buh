@@ -116,7 +116,8 @@ test('мэдээлэл засах: батлахад л өөрчлөгдөнө, �
   assert.equal((await w.reload()).weight, 121);
 
   const phone = h.nextPhone();
-  const p = await r.submitProfileChange(w, u, { field: 'phone', value: phone });
+  await assert.rejects(r.submitProfileChange(w, u, { field: 'phone', value: phone }), { status: 400 });
+  const p = await r.submitProfileChange(w, u, { field: 'phone', value: phone }, undefined, phone);
   const taken = await User.create({ name: 'Б', phone });
   await assert.rejects(approve('profiles', p.id), { status: 409 });
   assert.equal((await ProfileChange.findByPk(p.id)).status, 'pending');

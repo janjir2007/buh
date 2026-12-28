@@ -36,4 +36,7 @@ function hasStarted({ date, time }, now = clock.now()) {
   return Boolean(time) && time <= n.time;
 }
 
-module.exports = { clock, ubNow, today, isDate, addDays, hasStarted };
+// Дууссан мөч нь Улаанбаатарын цагаар өнөөдөр эсэх
+const isToday = (at) => Boolean(at) && today(at) === today();
+
+module.exports = { clock, ubNow, today, isToday, isDate, addDays, hasStarted };

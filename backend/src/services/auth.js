@@ -1,7 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { jwtSecret } = require('../config/env');
-const { ApiError } = require('./errors');
+const { ApiError, bad } = require('./errors');
 const { validate } = require('./validate');
 
 // Хэрэглэгч олдоогүй үед ч bcrypt ажиллуулж, хариу өгөх хугацааг ижил болгоно
@@ -28,6 +28,12 @@ const checkPassword = (account, password) => (account?.passwordHash
   ? account.checkPassword(password)
   : bcrypt.compare(password, DUMMY_HASH).then(() => false));
 
+// Нууц үгтэй хэрэглэгчээс эрсдэлтэй үйлдлийн өмнө асууна
+async function confirmPassword(user, password) {
+  if (!await checkPassword(user, password)) throw bad('Одоогийн нууц үг буруу байна.');
+}
+const currentRule = { label: 'Одоогийн нууц үг', raw: true, required: true };
+
 async function adminLogin(Admin, body) {
   const { username, password } = validate(body, {
     username: { label: 'Нэвтрэх нэр', required: true },
@@ -49,4 +55,4 @@ async function userLogin(User, body) {
   return user;
 }
 
-module.exports = { adminLogin, userLogin, signToken, verifyToken, checkPassword };
+module.exports = { adminLogin, userLogin, signToken, verifyToken, checkPassword, confirmPassword, currentRule };

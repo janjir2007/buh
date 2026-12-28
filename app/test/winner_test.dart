@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers.dart';
 import 'login_test.dart' show accountApi, field, stop, tap;
 
-Json win(int matchId, int round, {bool last = false, String at = '2026-12-28T04:08:00Z'}) => {
+Json win(int matchId, int round, {bool last = false, String at = '2026-12-28T04:08:00Z', bool today = true}) => {
+  'count': round,
+  'onlyToday': today,
   'matchId': matchId,
   'round': round,
   'final': last,
@@ -69,6 +71,19 @@ void main() {
     expect((state.tab, state.showResults), (AppState.matchesTab, false));
     await next(tester, 20);
     expect(shown, findsNothing);
+    await stop(tester);
+  });
+
+  testWidgets('хоёр өдрийн тэмцээн: "Энэ тэмцээнд", хэд дэхийг сервер хэлсэнээр', (tester) async {
+    final f = Follows([fol(tengis, const [])]);
+    await pumpApp(tester, f.api, token: 't');
+    await next(tester);
+    f.list = [
+      fol(tengis, [win(8, 7, today: false)]),
+    ];
+    await next(tester);
+    expect(find.text('Энэ тэмцээнд 7 дахь ялалт'), findsOneWidget);
+    expect(find.textContaining('Өнөөдөр'), findsNothing);
     await stop(tester);
   });
 

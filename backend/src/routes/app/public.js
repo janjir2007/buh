@@ -6,7 +6,7 @@ const { getRanking, pointHistory, rankOf, rankingYear } = require('../../service
 const { seasonRecord } = require('../../services/records');
 const { bio, card, tournamentView } = require('../../services/views');
 const { PUBLIC, withChampion, homeTournament, publicProgress, upcoming, withCounts } = require('../../services/tournaments');
-const { bouts, naadamOf, standings, titlesOf } = require('../../services/wrestlers');
+const { beatenIn, bouts, naadamOf, standings, titlesOf } = require('../../services/wrestlers');
 const { clock } = require('../../services/dates');
 const { bad, notFound } = require('../../services/errors');
 const { findOr404, pageResult, paginate, paging, queryEnum, queryId, queryText, searchWhere } = require('../../services/validate');
@@ -67,7 +67,6 @@ router.get('/wrestlers/:id', async (req, res) => {
     seasonRecord(w.id), rankOf(w.id), naadamOf(w.id), titlesOf(w.id), bouts(w.id), standings([w.id]),
   ]);
   const now = live.get(w.id) ?? null;
-  const today = now ? await bouts(w.id, { tournamentId: now.tournamentId, limit: 20 }) : [];
   res.json({
     ...bio(w),
     season,
@@ -75,9 +74,9 @@ router.get('/wrestlers/:id', async (req, res) => {
     naadam: naadam.map((n) => ({ ...n, title: titles.find((t) => t.year === n.year && t.title.level === 'uls')?.title ?? null })),
     titles,
     recent,
-    lastDate: recent[0]?.tournament.date ?? null,
+    lastDate: recent[0]?.date ?? null,
     now,
-    beatenToday: today.filter((b) => b.won),
+    ...(now ? await beatenIn(w.id, now.tournamentId) : { beatenToday: [], onlyToday: true }),
   });
 });
 

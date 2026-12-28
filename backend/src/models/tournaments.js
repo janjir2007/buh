@@ -50,6 +50,8 @@ const Match = sequelize.define('Match', {
     { unique: true, name: 'matches_position_uq', fields: ['tournament_id', 'round', 'position'] },
     { name: 'matches_red_idx', fields: ['red_id'] },
     { name: 'matches_blue_idx', fields: ['blue_id'] },
+    // /me/follows: дагасан бөхийн өнөөдрийн ялалт
+    { name: 'matches_winner_idx', fields: ['winner_id'] },
   ],
 });
 

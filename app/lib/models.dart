@@ -159,29 +159,43 @@ class Followed {
   final String? state;
   final int round, wins;
 
-  /// Өнөөдрийн ялалтууд, эрт нь эхэндээ (чөлөөтэй давсан орохгүй)
-  final List<Win> today;
+  /// [wins] бүгд өнөөдрийнх
+  final bool onlyToday;
+
+  /// Явагдаж буй (өнөөдөр дууссан) тэмцээний ялалтууд, эрт нь эхэндээ (чөлөөтэй давсан орохгүй)
+  final List<Win> recentWins;
 
   /// Дөнгөж дагасан: байдал нь дараагийн ачаалалд ирнэ
-  Followed.now(this.wrestler) : state = null, round = 0, wins = 0, today = const [];
+  Followed.now(this.wrestler) : state = null, round = 0, wins = 0, onlyToday = true, recentWins = const [];
 
   Followed(Json j)
     : wrestler = WrestlerCard(j),
       state = asJson(j['now'])['state'] as String?,
       round = _i(asJson(j['now'])['round']),
       wins = _i(asJson(j['now'])['wins']),
-      today = asList(j['wins'], Win.new);
+      onlyToday = asJson(j['now'])['onlyToday'] != false,
+      recentWins = asList(j['wins'], Win.new);
 }
 
 /// Дагасан бөхийн нэг ялалт
 class Win {
   final int matchId, round;
 
+  /// Хэд дэх ялалт: [onlyToday] бол өнөөдрийн, үгүй бол энэ тэмцээний
+  final int count;
+  final bool onlyToday;
+
   /// Финалд ялсан = тэмцээнд түрүүлсэн
   final bool last;
   final DateTime? finishedAt;
 
-  Win(Json j) : matchId = _i(j['matchId']), round = _i(j['round']), last = j['final'] == true, finishedAt = DateTime.tryParse(_s(j['finishedAt']));
+  Win(Json j)
+    : matchId = _i(j['matchId']),
+      round = _i(j['round']),
+      count = _i(j['count']),
+      onlyToday = j['onlyToday'] != false,
+      last = j['final'] == true,
+      finishedAt = DateTime.tryParse(_s(j['finishedAt']));
 }
 
 /// Нэвтэрсэн хэрэглэгч: GET /me
@@ -213,7 +227,10 @@ class WrestlerPage {
   final int seasonYear, bouts, wins, losses;
   final List<Naadam> naadam;
   final List<({int year, String title})> titles;
+
+  /// Явагдаж буй тэмцээнд ялсан бөхчүүд. [onlyToday]: бүгд өнөөдрийнх.
   final List<({int round, WrestlerCard opponent})> beatenToday;
+  final bool onlyToday;
 
   /// Явагдаж буй тэмцээнд орсон
   final bool inLive;
@@ -235,6 +252,7 @@ class WrestlerPage {
       naadam = asList(j['naadam'], Naadam.new),
       titles = asList(j['titles'], (t) => (year: _i(t['year']), title: _s(asJson(t['title'])['name']))),
       beatenToday = asList(j['beatenToday'], (b) => (round: _i(b['round']), opponent: WrestlerCard(asJson(b['opponent'])))),
+      onlyToday = j['onlyToday'] != false,
       inLive = j['now'] is Map;
 }
 
@@ -244,4 +262,159 @@ class Naadam {
   /// Тэр жил хүртсэн улсын цол
   final String? title;
   Naadam(Json j) : year = _i(j['year']), rounds = _i(j['rounds']), title = asJson(j['title'])['name'] as String?;
+}
+
+/// Бөхийн өөрийнх нь нүүр: GET /bukh/home
+class BukhHome {
+  /// normal | match_day | won | out
+  final String state;
+  final WrestlerCard wrestler;
+  final String? cutout;
+  final List<({int round, WrestlerCard opponent, bool won})> beatenToday, recent;
+
+  // Тэмцээний өдөр
+  final String tournament;
+  final int round, ahead;
+  final int? matchId, nextRound;
+  final bool fighting, ready, champion;
+
+  /// [beatenToday] бүгд өнөөдрийнх (үгүй бол "Энэ тэмцээнд")
+  final bool onlyToday;
+  final WrestlerCard? opponent, beaten;
+  final String? opponentCutout;
+  final List<MatchInfo> now;
+
+  // Энгийн өдөр
+  final int currentYear, rankYear, seasonYear, wins, losses;
+  final int? rank;
+  final NextTournament? next;
+  final NextTitle? nextTitle;
+
+  bool get playing => state == 'match_day' || state == 'won';
+
+  BukhHome(Json j)
+    : state = _s(j['state']),
+      wrestler = WrestlerCard(asJson(j['wrestler'])),
+      cutout = asJson(j['wrestler'])['cutout'] as String?,
+      beatenToday = asList(j['beatenToday'], _bout).reversed.toList(),
+      recent = asList(j['recent'], _bout),
+      tournament = _s(asJson(j['tournament'])['name']),
+      round = _i(j['round']),
+      ahead = _i(j['ahead']),
+      matchId = asJson(j['match'])['id'] as int?,
+      nextRound = j['nextRound'] as int?,
+      fighting = asJson(j['match'])['status'] == 'live',
+      ready = j['readyAt'] != null,
+      champion = j['champion'] == true,
+      onlyToday = j['onlyToday'] != false,
+      opponent = WrestlerCard.orNull(asJson(j['match'])['opponent']),
+      opponentCutout = asJson(asJson(j['match'])['opponent'])['cutout'] as String?,
+      beaten = WrestlerCard.orNull(j['beaten']),
+      now = asList(j['now'], MatchInfo.new),
+      currentYear = _i(j['currentYear']),
+      rankYear = _i(asJson(j['rank'])['year']),
+      rank = asJson(j['rank'])['rank'] as int?,
+      seasonYear = _i(asJson(j['season'])['year']),
+      wins = _i(asJson(j['season'])['wins']),
+      losses = _i(asJson(j['season'])['losses']),
+      next = j['nextTournament'] is Map ? NextTournament(asJson(j['nextTournament'])) : null,
+      nextTitle = j['nextTitle'] is Map ? NextTitle(asJson(j['nextTitle'])) : null;
+
+  static ({int round, WrestlerCard opponent, bool won}) _bout(Json j) =>
+      (round: _i(j['round']), opponent: WrestlerCard(asJson(j['opponent'])), won: j['won'] == true);
+}
+
+/// Удахгүй болох тэмцээн, миний бүртгэлтэй хамт
+class NextTournament extends Tournament {
+  final String location, registrationOpensAt;
+
+  /// open | opens_later | closed
+  final String registration;
+
+  /// pending | approved | rejected | withdrawn, илгээгээгүй бол хоосон
+  final String entry, entryReason;
+
+  /// Оноолт хүртэл бүртгэлээ өөрөө болино
+  final bool canCancel;
+
+  /// Зөвшөөрсөн бөх, нийт суудал
+  final int registered, size;
+  bool get full => size > 0 && registered >= size;
+
+  NextTournament(super.j)
+    : location = _s(j['location']),
+      registration = _s(j['registration']),
+      registrationOpensAt = _s(j['registrationOpensAt']),
+      entry = _s(asJson(j['entry'])['status']),
+      entryReason = _s(asJson(j['entry'])['reason']),
+      canCancel = asJson(j['entry'])['canCancel'] == true,
+      registered = _i(j['registered']),
+      size = _i(j['size']);
+}
+
+class NextTitle {
+  final String name, requirement;
+  final int rounds, best;
+  NextTitle(Json j) : name = _s(j['name']), requirement = _s(j['requirement']), rounds = _i(j['naadamRounds']), best = _i(j['bestNaadamRounds']);
+}
+
+/// Засах хүсэлт. Утга үргэлж текст.
+class ProfileChange {
+  final int id;
+  final String field, value, reason;
+  ProfileChange(Json j) : id = _i(j['id']), field = _s(j['field']), value = _s(j['newValue']), reason = _s(j['reason']);
+}
+
+/// Миний мэдээлэл: GET /bukh/profile
+class BukhProfile {
+  final WrestlerCard card;
+
+  /// weight, height, aimag, sum, club, phone. Мэдэгдэхгүй бол хоосон.
+  final Map<String, String> values;
+  final Map<String, ProfileChange> pending, rejected;
+  final bool hasPassword;
+
+  /// Нэвтрэх дугаар нь саяхан солигдсон
+  final bool phoneChanged;
+
+  BukhProfile(Json j)
+    : card = WrestlerCard(j),
+      values = {
+        for (final f in const ['aimag', 'sum', 'club', 'phone']) f: _s(j[f]),
+        for (final f in const ['weight', 'height']) f: j[f] is num ? '${_i(j[f])}' : '',
+      },
+      pending = _changes(j['pending']),
+      rejected = _changes(j['rejected']),
+      hasPassword = j['hasPassword'] == true,
+      phoneChanged = j['phoneChangedAt'] != null;
+
+  static Map<String, ProfileChange> _changes(Object? v) => {for (final c in asList(v, ProfileChange.new)) c.field: c};
+}
+
+/// Миний амжилт: GET /bukh/record
+class BukhRecord {
+  final int currentYear, rankYear, total, seasonYear, wins, losses;
+  final int? rank;
+
+  /// [rankYear]-ийн оноо, эрт нь эхэндээ
+  final List<PointItem> points;
+  final List<({int year, String title})> titles;
+
+  /// Шийдэгдээгүй, саяхан татгалзсан цолны хүсэлт
+  final List<({int year, String title, bool pending, String reason})> requests;
+
+  BukhRecord(Json j)
+    : currentYear = _i(j['currentYear']),
+      rankYear = _i(asJson(j['rank'])['year']),
+      rank = asJson(j['rank'])['rank'] as int?,
+      total = _i(asJson(j['rank'])['total']),
+      seasonYear = _i(asJson(j['season'])['year']),
+      wins = _i(asJson(j['season'])['wins']),
+      losses = _i(asJson(j['season'])['losses']),
+      points = asList(j['points'], pointItem),
+      titles = asList(j['titles'], (t) => (year: _i(t['year']), title: _s(asJson(t['title'])['name']))),
+      requests = asList(
+        j['requests'],
+        (r) => (year: _i(r['year']), title: _s(asJson(r['title'])['name']), pending: r['status'] == 'pending', reason: _s(r['reason'])),
+      );
 }

@@ -184,7 +184,9 @@ class _Header extends StatelessWidget {
   );
 
   Future<void> _signIn(BuildContext context) async {
-    if (await LoginScreen.open(context) && context.mounted) unawaited(MeScreen.open(context));
+    // Бөх бол нэвтрэхэд бөхийн хэсэг нь нээгдсэн
+    final state = AppScope.read(context);
+    if (await LoginScreen.open(context) && !state.bukh && context.mounted) unawaited(MeScreen.open(context));
   }
 }
 
@@ -204,8 +206,8 @@ class _NextCardState extends State<_NextCard> {
     final state = AppScope.read(context);
     // Зочин: нэвтэрсний дараа хүссэн сануулга нь тавигдаж, энэ дэлгэц рүү буцна
     if (!state.loggedIn && !await LoginScreen.open(context)) return;
-    if (!mounted) return;
-    setState(() => _busy = true);
+    // Бөх нэвтрэхэд энэ дэлгэц солигдсон байж болно, сануулга нь тавигдана
+    if (mounted) setState(() => _busy = true);
     try {
       await state.setReminder(t.id, on);
       state.showMessage(on ? '${t.name}: сануулна.' : 'Сануулга унтарлаа.');
@@ -366,7 +368,7 @@ class _FollowedRow extends StatelessWidget {
     final (text, color) = switch (f) {
       Followed(state: 'live') => ('Одоо барилдаж байна', C.error),
       Followed(state: 'out') => ('Хасагдсан', C.mute),
-      Followed(:final wins) when wins > 0 => ('Өнөөдөр $wins ялалт', C.mute),
+      Followed(:final wins) when wins > 0 => ('${sinceText(f.onlyToday)} $wins ялалт', C.mute),
       _ => ('${f.round}-р даваанд', C.mute),
     };
     return Tap(

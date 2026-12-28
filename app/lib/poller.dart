@@ -55,6 +55,12 @@ class Poller<T> extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Энэ мөчөөс хойшхи мэдээлэл авчирна: явж байгаа хүсэлтийг хүлээгээд дахин ачаална
+  Future<void> reload() async {
+    if (_running != null) await _running;
+    if (!_disposed) await refresh();
+  }
+
   /// Одоо ачаална. Аль хэдийн ачаалж байвал түүнийг нь хүлээнэ.
   Future<void> refresh() => _running ??= _run();
 

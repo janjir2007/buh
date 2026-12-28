@@ -248,6 +248,16 @@ void main() {
   });
 
   group('бөхийн хуудас', () {
+    testWidgets('хоёр өдрийн тэмцээний ялалтыг "Өнөөдөр" гэхгүй', (tester) async {
+      await pumpApp(tester, listApi(some)..on('GET /wrestlers/5', (_) => {...page(tengis), 'onlyToday': false}));
+      await openTab(tester);
+      await tester.tap(find.text('Д.Тэнгисболд'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Энэ тэмцээнд хэнийг ялсан бэ?'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('Өнөөдөр'), findsNothing);
+      await stop(tester);
+    });
+
     testWidgets('амжилт, намтар, өөр таб руу', (tester) async {
       final api = listApi(some)..on('GET /wrestlers/5', (_) => page(tengis));
       final state = await pumpApp(tester, api);

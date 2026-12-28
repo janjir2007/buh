@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/icons.dart';
 import '../widgets/input_field.dart';
 import '../widgets/ornament.dart';
+import '../widgets/resend_code.dart';
 import '../widgets/ui.dart';
 import '../winner_watch.dart';
 
@@ -38,9 +39,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _tried = false, _busy = false;
   String? _error;
 
-  /// Код дахин илгээх хүртэлх секунд (мессеж бүр мөнгөтэй)
-  int _wait = 0;
-  Timer? _timer;
+  /// Хэдэн код илгээсэн
+  int _sent = 0;
 
   bool get _register => _mode == _Mode.register;
   bool get _forgot => _mode == _Mode.forgot;
@@ -53,7 +53,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _timer?.cancel();
     for (final c in [_name, _phone, _password, _code]) {
       c.dispose();
     }
@@ -107,14 +106,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _codeStep = true;
       _tried = false;
-      _wait = 60;
+      _sent++;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      setState(() => _wait--);
-      if (_wait <= 0) t.cancel();
-    });
   });
 
   void _submit() {
@@ -218,19 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
             if (signIn && showSocialLogin) ..._socials(state),
             const SizedBox(height: 6),
             if (_codeStep)
-              Center(
-                child: _wait > 0
-                    ? Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'Дахин илгээх: $_wait секунд',
-                          textAlign: TextAlign.center,
-                          style: ts(15, color: C.mute),
-                        ),
-                      )
-                    : TextLink('Код дахин илгээх', _busy ? null : () => unawaited(_sendCode())),
-              )
+              ResendCode(key: ValueKey(_sent), onTap: _busy ? null : () => unawaited(_sendCode()))
             else
               Wrap(
                 alignment: WrapAlignment.center,

@@ -16,7 +16,7 @@ const files = path.join(os.tmpdir(), DB);
 Object.assign(process.env, {
   DB_NAME: DB,
   PORT: String(4401 + SLOT),
-  CORS_ORIGIN: `http://localhost:${3461 + SLOT}`,
+  CORS_ORIGIN: [`http://localhost:${3461 + SLOT}`, process.env.E2E_EXTRA_ORIGIN].filter(Boolean).join(","),
   TRUST_PROXY: "0",
   NODE_ENV: "test",
   UPLOAD_DIR: path.join(files, "uploads"),
@@ -63,6 +63,12 @@ async function requests(extra) {
     const w = await db.Wrestler.create({ name: `Ү.Цолтой ${tag}`, aimag: "Увс", weight: 100 });
     await db.TitleRequest.create({ wrestlerId: w.id, titleId: title.id, year: 2026, naadam: "Улсын наадам", photo });
     await db.ProfileChange.create({ wrestlerId: w.id, field: "weight", oldValue: "100", newValue: "107" });
+    // Phone change: one proved with the SMS code, one from before the code was needed
+    for (const proved of [true, false]) {
+      const u = await user(`Утас ${tag}`);
+      const p = await db.Wrestler.create({ name: `${proved ? "Ү.Кодтой" : "Ү.Кодгүй"} ${tag}`, aimag: "Увс", userId: u.id });
+      await db.ProfileChange.create({ wrestlerId: p.id, field: "phone", oldValue: u.phone, newValue: String(phone++), verifiedUserId: proved ? u.id : null });
+    }
   }
 }
 

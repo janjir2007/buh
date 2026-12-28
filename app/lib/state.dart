@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'clock.dart';
+import 'labels.dart';
 import 'models.dart';
+import 'theme.dart';
 
 /// Аппын нийтлэг төлөв: нэвтрэлт, идэвхтэй таб, дагадаг бөх, сануулга.
 class AppState extends ChangeNotifier {
@@ -27,8 +29,94 @@ class AppState extends ChangeNotifier {
   /// Дагах, сануулга өөрчлөх бүрд нэмэгдэнэ: түүнээс өмнө илгээсэн жагсаалтын хариуг хаяна
   int _mineVersion = 0;
 
-  /// Зөвхөн хадгалсан token-г уншина (сүлжээгүй), тиймээс апп шууд нээгдэнэ
-  Future<void> start() => api.loadToken();
+  /// Зөвхөн хадгалсан token-г уншина (сүлжээгүй), тиймээс апп шууд нээгдэнэ. Бөх бол бөхийн хэсэг.
+  Future<void> start() async {
+    await api.loadToken();
+    _inBukh = isWrestler;
+  }
+
+  final navigatorKey = GlobalKey<NavigatorState>();
+
+  /// Баталгаажсан бөх эсэх. Зөвхөн сервер тодорхой хэлэхэд өөрчлөгдөнө ([_applyMe]).
+  bool get isWrestler => loggedIn && api.wrestlerId != null;
+  int? get wrestlerId => api.wrestlerId;
+
+  /// Бөхийн хэсэг нээлттэй байгаа эсэх (үгүй бол үзэгчийн хэсэг)
+  bool get bukh => _inBukh && isWrestler;
+  bool _inBukh = false;
+
+  /// "Би бөх" хүсэлт нь шийдэгдээгүй
+  bool requestPending = false;
+
+  void enterBukh() {
+    if (!isWrestler) return;
+    _inBukh = true;
+    bukhTab = 0;
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    notifyListeners();
+  }
+
+  void leaveBukh() {
+    _inBukh = false;
+    tab = homeTab;
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    notifyListeners();
+  }
+
+  /// Бөхийн хэсгийн мэдээлэл: GET /bukh/[path]
+  Future<Object?> bukhGet(String path) async {
+    try {
+      return await api.get('/bukh/$path');
+    } on ApiException catch (e) {
+      // Эрх нь хаагдсан байж магадгүй: дүгнэлтийг зөвхөн /me гаргана
+      if (e.status == 403) unawaited(fetchMe().then<void>((_) {}, onError: (_) {}));
+      rethrow;
+    }
+  }
+
+  int _meSent = 0, _meApplied = 0;
+
+  /// GET /me. Бөхийн эрх нээгдсэн, хаагдсаныг эндээс мэднэ. Алдаа (интернэтгүй, 500 …) эрхэд нөлөөлөхгүй.
+  Future<Json> fetchMe() async {
+    final token = api.token, no = ++_meSent;
+    final me = asJson(await api.get('/me'));
+    if (token != null && token == api.token && no > _meApplied) {
+      _meApplied = no;
+      await _applyMe(me);
+    }
+    return me;
+  }
+
+  Future<void> _applyMe(Json me, {bool login = false}) async {
+    // Бүтэн хариу биш бол (өөр сүлжээний нэвтрэх хуудас г.м) юу ч дүгнэхгүй
+    if (me['id'] is! num || !me.containsKey('wrestler')) return;
+    final id = asJson(me['wrestler'])['id'], was = api.wrestlerId;
+    requestPending = asJson(me['roleRequest'])['status'] == 'pending';
+    final phone = me['phone'] is String ? me['phone']! as String : '', before = api.phone;
+    if (phone != before) {
+      await api.setPhone(phone);
+      if (before != null && !login && phone.isNotEmpty) {
+        final text = me['hasPassword'] == true
+            ? 'Таны дугаар солигдлоо. Одооноос ${phoneText(phone)} дугаараар нэвтэрнэ үү.'
+            : 'Таны утасны дугаар ${phoneText(phone)} болж солигдлоо.';
+        showMessage(text, action: 'Ойлголоо', onAction: () {});
+      }
+    }
+    if (id is int) {
+      if (id != was) await api.setWrestler(id);
+      if (login) {
+        _inBukh = true;
+        bukhTab = 0;
+      }
+      if (was == null && !login) showMessage('Таны бөхийн эрх нээгдлээ', action: 'Бөхийн хэсэг', onAction: enterBukh);
+    } else if (was != null) {
+      final inside = bukh;
+      await api.setWrestler(null);
+      if (inside) leaveBukh();
+      showMessage('Таны бөхийн эрх хаагдсан байна. Холбоонд хандана уу.');
+    }
+    notifyListeners();
+  }
 
   /// Нүүрний бүх өгөгдөл. Хувийн хэсэг нь ачаалагдахгүй бол өмнөх нь хэвээр, нүүр өөрөө ажиллана.
   Future<HomeData> loadHome() async {
@@ -123,6 +211,9 @@ class AppState extends ChangeNotifier {
   /// Бүртгүүлэх, нууц үг сэргээх код (SMS) илгээнэ
   Future<void> sendCode(String phone, {required bool register}) => api.post('/auth/${register ? 'register' : 'reset'}/code', {'phone': phone});
 
+  /// Бөхийн шинэ дугаар руу код. [password]: нууц үггүй бүртгэлд null.
+  Future<void> sendPhoneCode(String phone, String? password) => api.post('/bukh/phone-code', {'phone': phone, 'password': ?password});
+
   Future<void> register({required String name, required String phone, required String password, required String code}) =>
       _session(api.post('/auth/register', {'name': name, 'phone': phone, 'password': password, 'code': code}));
 
@@ -140,10 +231,12 @@ class AppState extends ChangeNotifier {
   Future<void> socialLogin(String provider, String token) => _session(api.post('/auth/$provider', {'token': token}));
 
   Future<void> _session(Future<Object?> request) async {
-    final token = asJson(await request)['token'];
+    final reply = asJson(await request), token = reply['token'];
     if (token is! String || token.isEmpty) throw const ApiException('Серверийн хариу буруу байна.');
     _clearMine();
     await api.setToken(token);
+    _meApplied = _meSent; // өмнөх хүний хоцорсон хариу
+    await _applyMe(asJson(reply['user']), login: true);
     notifyListeners();
     await _loadMine();
   }
@@ -160,9 +253,12 @@ class AppState extends ChangeNotifier {
     mineLoaded = false;
     mineError = null;
     _mineVersion++;
+    _inBukh = false;
+    requestPending = false;
   }
 
   void _onUnauthorized() {
+    if (_inBukh) leaveBukh();
     _clearMine();
     notifyListeners();
     showMessage('Нэвтрэлтийн хугацаа дууссан. Дахин нэвтэрнэ үү.');
@@ -177,16 +273,31 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Бөхийн хэсгийн таб: Нүүр, Тэмцээн, Би
+  int bukhTab = 0;
+
+  void goBukhTab(int index) {
+    bukhTab = index;
+    notifyListeners();
+  }
+
   void goTab(int index) {
     if (tab == index) return;
     tab = index;
     notifyListeners();
   }
 
-  void showMessage(String text) {
+  void showMessage(String text, {String? action, VoidCallback? onAction}) {
     messengerKey.currentState
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          persist: false,
+          duration: Duration(seconds: action == null ? 4 : 12),
+          action: action == null ? null : SnackBarAction(label: action, textColor: C.gold, onPressed: onAction!),
+        ),
+      );
   }
 }
 

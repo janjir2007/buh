@@ -47,11 +47,13 @@ class _WrestlerScreenState extends State<WrestlerScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: lightIcons,
       child: Scaffold(
+        // Бөхийн хэсгээс нээсэн бол цэс нь бөхийнх хэвээр
         bottomNavigationBar: NavBar(
-          tab: AppState.wrestlersTab,
+          tab: state.bukh ? null : AppState.wrestlersTab,
+          tabs: state.bukh ? bukhTabs : fanTabs,
           onTap: (i) {
             Navigator.of(context).popUntil((r) => r.isFirst);
-            state.goTab(i);
+            state.bukh ? state.goBukhTab(i) : state.goTab(i);
           },
         ),
         body: ListenableBuilder(
@@ -228,7 +230,7 @@ class _Record extends StatelessWidget {
         if (w.naadam.isNotEmpty) _Section('Улсын наадамд', children: [for (final n in w.naadam) _NaadamRow(n)]),
         if (w.beatenToday.isNotEmpty)
           _Section(
-            'Өнөөдөр хэнийг ялсан бэ?',
+            '${sinceText(w.onlyToday)} хэнийг ялсан бэ?',
             top: 18,
             gap: 0,
             children: [

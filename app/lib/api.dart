@@ -25,12 +25,20 @@ const offlineMessage = 'Сервертэй холбогдож чадсангүй
 /// Token илгээсэн хүсэлт 401 авбал token-г устгаад [onUnauthorized] дуудна.
 class ApiClient {
   static const tokenKey = 'buh_user_token';
+
+  /// Нэвтэрсэн хэрэглэгч бөх бол түүний дугаар: интернэтгүй нээхэд ч бөхийн хэсэг гарна. Token-той хамт арилна.
+  static const wrestlerKey = 'buh_wrestler';
+
+  /// Сүүлд мэдэгдсэн нэвтрэх дугаар: холбоо солиход хэрэглэгчид хэлнэ. Token-той хамт арилна.
+  static const phoneKey = 'buh_phone';
   static const _timeout = Duration(seconds: 15);
 
   final String baseUrl;
   final FlutterSecureStorage _storage;
   final http.Client _http;
   String? _token;
+  int? _wrestlerId;
+  String? _phone;
   VoidCallback? onUnauthorized;
 
   ApiClient({required String baseUrl, FlutterSecureStorage? storage, http.Client? client})
@@ -40,6 +48,10 @@ class ApiClient {
 
   String? get token => _token;
   bool get hasToken => _token != null;
+  int? get wrestlerId => _wrestlerId;
+
+  /// null: хараахан мэдэхгүй, хоосон: дугааргүй (Google, Facebook)
+  String? get phone => _phone;
 
   /// Нийтийн зургийн бүтэн хаяг. Зөвхөн /uploads/.
   String? photoUrl(String? path) => path != null && path.startsWith('/uploads/') ? '$baseUrl$path' : null;
@@ -48,6 +60,8 @@ class ApiClient {
     try {
       final saved = await _storage.read(key: tokenKey);
       _token = (saved == null || saved.isEmpty) ? null : saved;
+      _wrestlerId = _token == null ? null : int.tryParse(await _storage.read(key: wrestlerKey) ?? '');
+      _phone = _token == null ? null : await _storage.read(key: phoneKey);
     } catch (_) {
       _token = null;
     }
@@ -55,11 +69,27 @@ class ApiClient {
 
   Future<void> setToken(String? token) async {
     _token = token;
+    await setWrestler(null);
+    await setPhone(null);
+    await _save(tokenKey, token);
+  }
+
+  Future<void> setWrestler(int? id) async {
+    _wrestlerId = id;
+    await _save(wrestlerKey, id?.toString());
+  }
+
+  Future<void> setPhone(String? phone) async {
+    _phone = phone;
+    await _save(phoneKey, phone);
+  }
+
+  Future<void> _save(String key, String? value) async {
     try {
-      if (token == null) {
-        await _storage.delete(key: tokenKey);
+      if (value == null) {
+        await _storage.delete(key: key);
       } else {
-        await _storage.write(key: tokenKey, value: token);
+        await _storage.write(key: key, value: value);
       }
     } catch (_) {
       // Хадгалж чадаагүй ч энэ удаад санах ойд байна
