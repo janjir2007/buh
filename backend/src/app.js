@@ -1,10 +1,12 @@
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const { trustProxy, uploadDir, corsOrigins } = require('./config/env');
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', trustProxy);
+app.use(compression());
 app.use(cors({ origin: corsOrigins.length ? corsOrigins : true }));
 app.use(express.json({ limit: '1mb' }));
 

@@ -13,13 +13,15 @@ const current = async (t) => {
 };
 // Давааг улаан талаар нь дуусгана
 async function playRound(t) {
-  for (const m of await current(t)) if (m.status !== 'done') await bracket.setResult(m.id, m.redId);
+  const rows = await current(t);
+  if (t.confirmedRound < t.currentRound) await bracket.confirmRound(t.id);
+  for (const m of rows) if (m.status !== 'done') await bracket.setResult(m.id, m.redId);
 }
 const settled = async (list) => (await Promise.allSettled(list)).map((r) => (r.status === 'fulfilled' ? 'ok' : r.reason.status));
 
 test('8 бөх: 3 даваа, түрүү бөх, оноо нэг л удаа', async () => {
   const { t } = await h.tournament({ n: 8 });
-  await bracket.start(t.id, { seed: 1 });
+  await h.begin(t.id, { seed: 1 });
   for (const [round, matches] of [[1, 4], [2, 2], [3, 1]]) {
     assert.equal((await current(t)).length, matches);
     assert.equal(t.currentRound, round);
@@ -37,15 +39,17 @@ test('8 бөх: 3 даваа, түрүү бөх, оноо нэг л удаа', a
 
 test('5 бөх: 3 нь чөлөөтэй давж, 2-р даваанд 4 бөх', async () => {
   const { t } = await h.tournament({ n: 5 });
-  await bracket.start(t.id, { seed: 2 });
+  await h.begin(t.id, { seed: 2 });
   const first = await current(t);
   assert.equal(first.filter((m) => m.bye && m.status === 'done' && m.winnerId === m.redId).length, 3);
   const real = first.find((m) => !m.bye);
   // Чөлөөтэй бөхтэй солих: winner нь шинэ бөх болно
+  await bracket.unconfirmRound(t.id);
   const bye = first.find((m) => m.bye);
   await bracket.swap(t.id, real.redId, bye.redId);
   await bye.reload();
   assert.equal(bye.winnerId, real.redId);
+  await bracket.confirmRound(t.id);
   await bracket.setResult(real.id, real.blueId);
   const second = await current(t);
   assert.equal(second.length, 2);
@@ -55,7 +59,7 @@ test('5 бөх: 3 нь чөлөөтэй давж, 2-р даваанд 4 бөх',
 
 test('хоёр ажилтан зэрэг: нэг дүн орж, нөгөөд нь 409', async () => {
   const { t } = await h.tournament({ n: 4 });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   const [m] = await current(t);
   const r = await settled([bracket.setResult(m.id, m.redId), bracket.setResult(m.id, m.blueId)]);
   assert.deepEqual(r.sort(), [409, 'ok']);
@@ -64,7 +68,7 @@ test('хоёр ажилтан зэрэг: нэг дүн орж, нөгөөд н�
 
 test('давааны сүүлийн хоёр дүн зэрэг орвол дараагийн даваа нэг л удаа үүснэ', async () => {
   const { t } = await h.tournament({ n: 4 });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   const [a, b] = await current(t);
   assert.deepEqual(await settled([bracket.setResult(a.id, a.redId), bracket.setResult(b.id, b.redId)]), ['ok', 'ok']);
   assert.equal((await current(t)).length, 1);
@@ -73,7 +77,7 @@ test('давааны сүүлийн хоёр дүн зэрэг орвол дар
 
 test('ялагч заавал хоёр бөхийн нэг', async () => {
   const { t, list } = await h.tournament({ n: 4 });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   const [m] = await current(t);
   const stranger = list.find((w) => ![m.redId, m.blueId].includes(w.id));
   await assert.rejects(bracket.setResult(m.id, stranger.id), { status: 400 });
@@ -84,7 +88,7 @@ test('ялагч заавал хоёр бөхийн нэг', async () => {
 
 test('буцаах: зөвхөн сүүлийнх, дараагийн даваа эхлээгүй бол оноолтыг арилгана', async () => {
   const { t } = await h.tournament({ n: 4 });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   const [a, b] = await current(t);
   await bracket.setResult(a.id, a.redId);
   await bracket.setResult(b.id, b.redId);
@@ -101,6 +105,7 @@ test('буцаах: зөвхөн сүүлийнх, дараагийн даваа
   await bracket.setResult(b.id, b.blueId);
   const [final] = await current(t);
   assert.ok([final.redId, final.blueId].includes(b.blueId));
+  await bracket.confirmRound(t.id);
   await bracket.startMatch(final.id);
   await assert.rejects(bracket.undoResult(b.id), { status: 409 });
   assert.equal(await AuditLog.count({ where: { action: 'undo', entityId: b.id } }), 1);
@@ -109,7 +114,7 @@ test('буцаах: зөвхөн сүүлийнх, дараагийн даваа
 test('олон дэвжээ: хэд хэдэн барилдаан зэрэг live, нэгийг хоёр эхлүүлэхгүй', async () => {
   const { t } = await h.tournament({ n: 8 });
   await assert.rejects(bracket.swap(t.id, 1, 2), { status: 409 });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   const [a, b] = await current(t);
   await bracket.startMatch(a.id);
   await bracket.startMatch(b.id);
@@ -119,24 +124,29 @@ test('олон дэвжээ: хэд хэдэн барилдаан зэрэг liv
 
 test('эхлүүлэх нөхцөл: хаасан бүртгэл, 2-оос доошгүй бөх, нэг л удаа', async () => {
   const open = await h.tournament({ n: 4, status: 'registration' });
-  await assert.rejects(bracket.start(open.t.id), { status: 409 });
+  await assert.rejects(h.begin(open.t.id), { status: 409 });
   const one = await h.tournament({ n: 1 });
-  await assert.rejects(bracket.start(one.t.id), { status: 409 });
+  await assert.rejects(h.begin(one.t.id), { status: 409 });
   assert.equal((await Tournament.findByPk(one.t.id)).status, 'closed');
   const two = await h.tournament({ n: 2 });
-  assert.deepEqual((await settled([bracket.start(two.t.id), bracket.start(two.t.id)])).sort(), [409, 'ok']);
+  // Оноолтыг хараагүй байж эхлүүлэхгүй
+  await assert.rejects(bracket.start(two.t.id), { status: 409 });
+  await bracket.draw(two.t.id);
+  assert.deepEqual((await settled([h.begin(two.t.id), h.begin(two.t.id)])).sort(), [409, 'ok']);
   assert.equal(await Match.count({ where: { tournamentId: two.t.id } }), 1);
 });
 
 test('"Ирлээ": зөвхөн өөрийн тал, хос солигдоход арилна', async () => {
   const { t } = await h.tournament({ n: 4 });
-  await bracket.start(t.id);
+  await h.begin(t.id);
   const [a, b] = await current(t);
   await bracket.setReady(a.blueId, true);
   await a.reload();
   assert.ok(a.blueReadyAt);
   assert.equal(a.redReadyAt, null);
+  await bracket.unconfirmRound(t.id);
   await bracket.swap(t.id, a.redId, b.redId);
+  await bracket.confirmRound(t.id);
   await a.reload();
   assert.equal(a.blueReadyAt, null);
   await bracket.setReady(a.redId, true);
@@ -145,4 +155,62 @@ test('"Ирлээ": зөвхөн өөрийн тал, хос солигдохо�
   assert.equal(a.redReadyAt, null);
   await bracket.setResult(a.id, a.redId);
   await assert.rejects(bracket.setReady(a.blueId, true), { status: 409 });
+});
+
+test('дараагийн давааны оноолт батлагдах хүртэл: дүн, эхлүүлэх, "Ирлээ" 409; солиод батална', async () => {
+  const { t } = await h.tournament({ n: 8 });
+  await h.begin(t.id);
+  await playRound(t);
+  const [a, b] = await current(t);
+  assert.deepEqual([t.currentRound, t.confirmedRound], [2, 1]);
+  await assert.rejects(bracket.startMatch(a.id), { status: 409 });
+  await assert.rejects(bracket.setResult(a.id, a.redId), { status: 409 });
+  await assert.rejects(bracket.setReady(a.redId, true), { status: 409 });
+  await bracket.swap(t.id, a.redId, b.redId);
+
+  // Ажилтны харснаас өөрчлөгдсөн оноолтыг батлахгүй
+  const seen = bracket.drawKey(await current(t));
+  await bracket.swap(t.id, a.blueId, b.blueId);
+  await assert.rejects(bracket.confirmRound(t.id, { round: 2, drawKey: seen }), { status: 409 });
+  await assert.rejects(bracket.confirmRound(t.id, { round: 1 }), { status: 409 });
+  const drawKey = bracket.drawKey(await current(t));
+  assert.deepEqual((await settled([bracket.confirmRound(t.id, { round: 2, drawKey }), bracket.confirmRound(t.id, { round: 2, drawKey })])).sort(), [409, 'ok']);
+
+  // Баталсны дараа шууд солихгүй: эхлээд буцааж нууна
+  await assert.rejects(bracket.swap(t.id, a.blueId, b.blueId), { status: 409 });
+  await bracket.unconfirmRound(t.id);
+  await assert.rejects(bracket.unconfirmRound(t.id), { status: 409 });
+  await bracket.swap(t.id, a.blueId, b.blueId);
+  await bracket.confirmRound(t.id);
+  await bracket.startMatch(a.id);
+  await assert.rejects(bracket.unconfirmRound(t.id), { status: 409 });
+  assert.equal(await AuditLog.count({ where: { entityId: t.id, action: ['confirm_round', 'unconfirm_round'] } }), 3);
+});
+
+test('баталсан ч эхлээгүй даваа: өмнөх дүнг буцааж болно', async () => {
+  const { t } = await h.tournament({ n: 4 });
+  await h.begin(t.id);
+  await playRound(t);
+  await bracket.confirmRound(t.id);
+  const last = await Match.findOne({ where: { tournamentId: t.id }, order: [['resultNo', 'DESC NULLS LAST']] });
+  await bracket.undoResult(last.id);
+  await t.reload();
+  assert.deepEqual([t.currentRound, t.confirmedRound], [1, 1]);
+  await last.reload();
+  assert.equal(last.undoNo, 1);
+  await bracket.setResult(last.id, last.redId);
+  await t.reload();
+  assert.deepEqual([t.currentRound, t.confirmedRound], [2, 1]);
+});
+
+test('дүнг харсан хостой нь тулгана: солигдсон, буцаагдсан бол 409', async () => {
+  const { t } = await h.tournament({ n: 4 });
+  await h.begin(t.id);
+  const [m] = await current(t);
+  const seen = { redId: m.redId, blueId: m.blueId, undoNo: 0 };
+  await assert.rejects(bracket.setResult(m.id, m.redId, { seen: { ...seen, blueId: 999 } }), { status: 409 });
+  await bracket.setResult(m.id, m.blueId, { seen });
+  await bracket.undoResult(m.id);
+  await assert.rejects(bracket.setResult(m.id, m.redId, { seen }), { status: 409 });
+  await bracket.setResult(m.id, m.redId, { seen: { ...seen, undoNo: 1 } });
 });

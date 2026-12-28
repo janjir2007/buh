@@ -42,6 +42,8 @@ const tournamentView = (t) => ({
   rounds: roundsFor(t.size),
   status: t.status,
   currentRound: t.currentRound,
+  // false: дараагийн давааны оноолтыг холбоо хараахан батлаагүй, өрсөлдөгчид удахгүй тодорно
+  roundConfirmed: t.confirmedRound >= t.currentRound,
   registration: registrationState(t),
   registrationOpensAt: t.registrationOpensAt,
   registrationClosesAt: t.registrationClosesAt,

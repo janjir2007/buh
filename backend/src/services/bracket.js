@@ -1,5 +1,6 @@
 // Тэмцээний явц. Бүх үйлдэл эхлээд Tournament мөрийг түгжинэ: нэг тэмцээний үйлдлүүд нэг нэгээрээ орно.
 // Тиймээс хоёр ажилтан зэрэг дарахад нэгийнх нь орж, нөгөөд нь 409 очно.
+const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { Entry, Match, Tournament } = require('../models');
 const { clock } = require('./dates');
@@ -34,6 +35,21 @@ function assertLive(t) {
   if (t.status !== 'live') throw conflict('Тэмцээн явагдаагүй байна.');
 }
 
+// Даваа бүрийн оноолтыг ажилтан харж баталсны дараа л нийтэд, бөхөд гарч, барилдаан эхэлнэ
+const isConfirmed = (t) => t.confirmedRound >= t.currentRound;
+function assertConfirmed(t) {
+  if (!isConfirmed(t)) throw conflict('Энэ давааны оноолтыг хараахан батлаагүй байна.');
+}
+
+// Оноолтын хурууны хээ: ажилтны дэлгэц дээр харсан оноолт өөрчлөгдөөгүйг батлахад шалгана
+const drawKey = (matches) => crypto.createHash('sha1')
+  .update(matches.map((m) => `${m.round}:${m.position}:${m.redId}:${m.blueId}`).join('|')).digest('hex').slice(0, 16);
+function assertSeen(matches, key) {
+  if (key !== undefined && key !== drawKey(matches)) throw conflict('Оноолт өөрчлөгдсөн байна. Дахин шалгаад батална уу.');
+}
+
+const hasStarted = (rows) => rows.some((m) => !m.bye && m.status !== 'pending');
+
 async function createRound(t, round, ids, seed, transaction) {
   const rows = pairing.draw(ids, seed).map((m) => ({
     ...m,
@@ -59,20 +75,49 @@ function draw(tournamentId, { admin, seed = pairing.newSeed(), transaction: oute
   });
 }
 
-function start(tournamentId, { admin, seed, transaction: outer } = {}) {
+// Оноолтыг харсны дараа эхлүүлнэ: 1-р давааны оноолт үүгээр батлагдана
+function start(tournamentId, { admin, drawKey: seen, transaction: outer } = {}) {
   return tx(outer, async (transaction) => {
     const t = await lockTournament(tournamentId, transaction);
     if (t.status !== 'closed') {
       throw conflict(t.status === 'live' ? 'Тэмцээн аль хэдийн эхэлсэн байна.' : 'Эхлүүлэхийн өмнө бүртгэлийг хаана уу.');
     }
-    if (!await Match.count({ where: { tournamentId }, transaction })) await draw(tournamentId, { admin, seed, transaction });
-    await t.update({ status: 'live', currentRound: 1, startedAt: clock.now() }, { transaction });
+    const rows = await roundMatches(t.id, 1, transaction);
+    if (!rows.length) throw conflict('Эхлээд оноолт хийнэ үү.');
+    assertSeen(rows, seen);
+    await t.update({ status: 'live', currentRound: 1, confirmedRound: 1, startedAt: clock.now() }, { transaction });
     await audit(admin, 'start', 'tournament', t.id, {}, transaction);
     return t;
   });
 }
 
-// Гараар солих: тухайн давааны нэг ч барилдаан эхлээгүй үед
+function confirmRound(tournamentId, { admin, round, drawKey: seen, transaction: outer } = {}) {
+  return tx(outer, async (transaction) => {
+    const t = await lockTournament(tournamentId, transaction);
+    assertLive(t);
+    if (round !== undefined && round !== t.currentRound) throw conflict('Даваа өөрчлөгдсөн байна. Дахин ачаална уу.');
+    if (isConfirmed(t)) throw conflict('Энэ давааны оноолтыг аль хэдийн баталсан байна.');
+    assertSeen(await roundMatches(t.id, t.currentRound, transaction), seen);
+    await t.update({ confirmedRound: t.currentRound }, { transaction });
+    await audit(admin, 'confirm_round', 'tournament', t.id, { round: t.currentRound }, transaction);
+    return t;
+  });
+}
+
+// "Оноолтыг засах": эхний барилдаан эхлэх хүртэл. Нийтээс дахин нуугдана.
+function unconfirmRound(tournamentId, { admin, transaction: outer } = {}) {
+  return tx(outer, async (transaction) => {
+    const t = await lockTournament(tournamentId, transaction);
+    assertLive(t);
+    assertConfirmed(t);
+    if (hasStarted(await roundMatches(t.id, t.currentRound, transaction))) throw conflict('Даваа эхэлсэн тул оноолтыг засах боломжгүй.');
+    await t.update({ confirmedRound: t.currentRound - 1 }, { transaction });
+    await audit(admin, 'unconfirm_round', 'tournament', t.id, { round: t.currentRound }, transaction);
+    return t;
+  });
+}
+
+// Гараар солих: зөвхөн батлаагүй оноолтод (эхлэхээс өмнө, эсвэл "Оноолтыг засах" дарсны дараа)
 function swap(tournamentId, a, b, { admin, transaction: outer } = {}) {
   return tx(outer, async (transaction) => {
     const t = await lockTournament(tournamentId, transaction);
@@ -80,7 +125,8 @@ function swap(tournamentId, a, b, { admin, transaction: outer } = {}) {
     const round = t.currentRound || 1;
     const rows = await roundMatches(t.id, round, transaction);
     if (!rows.length) throw conflict('Эхлээд оноолт хийнэ үү.');
-    if (rows.some((m) => !m.bye && m.status !== 'pending')) throw conflict('Даваа эхэлсэн тул хосыг солих боломжгүй.');
+    if (hasStarted(rows)) throw conflict('Даваа эхэлсэн тул хосыг солих боломжгүй.');
+    if (t.status === 'live' && isConfirmed(t)) throw conflict('Оноолт батлагдсан байна. Эхлээд "Оноолтыг засах" дарна уу.');
     const changed = pairing.swap(rows.map((m) => ({ id: m.id, redId: m.redId, blueId: m.blueId })), a, b);
     for (const { id, redId, blueId } of changed) {
       const m = rows.find((x) => x.id === id);
@@ -96,6 +142,7 @@ function startMatch(matchId, { admin, transaction: outer } = {}) {
   return tx(outer, async (transaction) => {
     const { tournament, match } = await lockMatch(matchId, transaction);
     assertLive(tournament);
+    assertConfirmed(tournament);
     if (match.status !== 'pending') throw conflict('Барилдаан аль хэдийн эхэлсэн байна.');
     await match.update({ status: 'live', startedAt: clock.now() }, { transaction });
     await audit(admin, 'match_start', 'match', match.id, { tournamentId: tournament.id }, transaction);
@@ -105,11 +152,16 @@ function startMatch(matchId, { admin, transaction: outer } = {}) {
 
 // Дүн оруулах. Эхэлснийг тэмдэглээгүй (pending) барилдаанд ч шууд оруулж болно: эхэлсэн, дууссан нь нэг цаг болно.
 // Давааны сүүлийн дүн орвол дараагийн давааг мөн энэ transaction дотор үүсгэнэ.
-function setResult(matchId, winnerId, { admin, seed = pairing.newSeed(), transaction: outer } = {}) {
+// seen: ажилтны харсан хос, undoNo. Хоцорч ирсэн дүн өөрчлөгдсөн барилдаанд орохгүй.
+function setResult(matchId, winnerId, { admin, seen = {}, seed = pairing.newSeed(), transaction: outer } = {}) {
   return tx(outer, async (transaction) => {
     const { tournament: t, match } = await lockMatch(matchId, transaction);
     assertLive(t);
     if (match.status === 'done') throw conflict('Энэ барилдааны дүн аль хэдийн орсон байна.');
+    assertConfirmed(t);
+    if (['redId', 'blueId', 'undoNo'].some((k) => seen[k] !== undefined && seen[k] !== match[k])) {
+      throw conflict('Барилдаан өөрчлөгдсөн байна. Дахин шалгана уу.');
+    }
     if (![match.redId, match.blueId].includes(winnerId)) throw bad('Ялагч энэ барилдааны хоёр бөхийн нэг байх ёстой.');
     const now = clock.now();
     const last = await Match.max('resultNo', { where: { tournamentId: t.id }, transaction });
@@ -138,12 +190,12 @@ function undoResult(matchId, { admin, transaction: outer } = {}) {
     if (!match.resultNo || match.resultNo !== last) throw conflict('Зөвхөн хамгийн сүүлийн дүнг буцаана.');
     if (match.round < t.currentRound) {
       const next = await roundMatches(t.id, t.currentRound, transaction);
-      if (next.some((m) => m.status !== 'pending')) throw conflict('Дараагийн даваа эхэлсэн тул буцаах боломжгүй.');
+      if (hasStarted(next)) throw conflict('Дараагийн даваа эхэлсэн тул буцаах боломжгүй.');
       await Match.destroy({ where: { tournamentId: t.id, round: t.currentRound }, transaction });
-      await t.update({ currentRound: match.round }, { transaction });
+      await t.update({ currentRound: match.round, confirmedRound: match.round }, { transaction });
     }
     const { winnerId } = match;
-    await match.update({ status: 'live', winnerId: null, finishedAt: null, resultNo: null }, { transaction });
+    await match.update({ status: 'live', winnerId: null, finishedAt: null, resultNo: null, undoNo: match.undoNo + 1 }, { transaction });
     await audit(admin, 'undo', 'match', match.id, { tournamentId: t.id, round: match.round, winnerId }, transaction);
     return match;
   });
@@ -175,7 +227,8 @@ function setReady(wrestlerId, ready, { transaction: outer } = {}) {
       transaction,
     });
     if (!found) throw conflict('Танд хүлээгдэж буй барилдаан алга.');
-    const { match } = await lockMatch(found.id, transaction);
+    const { tournament, match } = await lockMatch(found.id, transaction);
+    if (!isConfirmed(tournament)) throw conflict('Өрсөлдөгч тань хараахан тодроогүй байна.');
     const side = match.redId === wrestlerId ? 'redReadyAt' : match.blueId === wrestlerId ? 'blueReadyAt' : null;
     if (match.status !== 'pending' || !side) throw conflict('Оноолт өөрчлөгдсөн байна. Дахин ачаална уу.');
     // Дахин дарвал анхны цаг хэвээр
@@ -183,4 +236,6 @@ function setReady(wrestlerId, ready, { transaction: outer } = {}) {
   });
 }
 
-module.exports = { lockTournament, draw, start, swap, startMatch, setResult, undoResult, finish, setReady };
+module.exports = {
+  isConfirmed, hasStarted, drawKey, confirmRound, unconfirmRound, lockTournament, draw, start, swap, startMatch, setResult, undoResult, finish, setReady,
+};

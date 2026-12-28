@@ -8,11 +8,11 @@ const { validate, findOr404, paginate, parseId, queryEnum, searchWhere } = requi
 const { card } = require('../../services/views');
 const { adminMatch } = require('./views');
 
-async function detail(id) {
+async function detail(id, onlyCurrent = false) {
   const t = await findOr404(Tournament, id, { include: service.withChampion }, 'Тэмцээн олдсонгүй.');
   const [view] = await service.withCounts([t]);
   const pending = await Entry.count({ where: { tournamentId: t.id, status: 'pending' } });
-  return { ...view, pointRuleId: t.pointRuleId, pendingEntries: pending, ...await service.progress(t, adminMatch) };
+  return { ...view, pointRuleId: t.pointRuleId, pendingEntries: pending, ...await service.adminProgress(t, { view: adminMatch, onlyCurrent }) };
 }
 
 router.get('/', async (req, res) => {
@@ -21,7 +21,8 @@ router.get('/', async (req, res) => {
     where: { ...searchWhere(req, ['name']), ...(status && { status }) }, include: service.withChampion, order: [['date', 'DESC'], ['id', 'DESC']],
   }, service.withCounts));
 });
-router.get('/:id', async (req, res) => res.json(await detail(req.params.id)));
+// ?round=current: зөвхөн одоогийн даваа (дүн оруулах хуудас 5 секунд тутам ачаална)
+router.get('/:id', async (req, res) => res.json(await detail(req.params.id, queryEnum(req, 'round', ['current']) === 'current')));
 router.post('/', async (req, res) => res.status(201).json(await detail((await service.create(req.body, req.admin)).id)));
 router.put('/:id', async (req, res) => {
   await service.update(parseId(req.params.id), req.body, req.admin);
@@ -39,7 +40,22 @@ for (const action of Object.keys(service.ACTIONS)) {
     res.json(await detail(req.params.id));
   });
 }
-for (const action of ['draw', 'start', 'finish']) {
+// Оноолтыг батлах хоёр үйлдэл: ажилтны харсан оноолтын drawKey заавал
+const seenKey = { drawKey: { label: 'Оноолт', required: true, max: 64 } };
+router.post('/:id/start', async (req, res) => {
+  await bracket.start(parseId(req.params.id), { ...validate(req.body, seenKey), admin: req.admin });
+  res.json(await detail(req.params.id, true));
+});
+router.post('/:id/confirm-round', async (req, res) => {
+  const data = validate(req.body, { ...seenKey, round: { label: 'Даваа', type: 'int', required: true } });
+  await bracket.confirmRound(parseId(req.params.id), { ...data, admin: req.admin });
+  res.json(await detail(req.params.id, true));
+});
+router.post('/:id/unconfirm-round', async (req, res) => {
+  await bracket.unconfirmRound(parseId(req.params.id), { admin: req.admin });
+  res.json(await detail(req.params.id, true));
+});
+for (const action of ['draw', 'finish']) {
   router.post(`/:id/${action}`, async (req, res) => {
     await bracket[action](parseId(req.params.id), { admin: req.admin });
     res.json(await detail(req.params.id));

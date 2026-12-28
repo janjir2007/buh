@@ -117,9 +117,34 @@ async function submitRole(userId, data, savePhoto) {
   return savePhoto((photo) => RoleRequest.create({ ...data, userId, photo }));
 }
 
+async function assertTitleData({ titleId, year }) {
+  if (!await Title.findByPk(titleId)) throw bad('Цол буруу байна.');
+  if (year > Number(today().slice(0, 4))) throw bad('Авсан он ирээдүйд байж болохгүй.');
+}
+
+// Ажилтан цолны түүхийг засах (буруу баталснаа залруулах)
+async function addTitle(wrestlerId, data, admin) {
+  await assertTitleData(data);
+  return tx(null, async (transaction) => {
+    const w = await lockWrestler(wrestlerId, transaction);
+    await grantTitle(w, data, transaction);
+    await audit(admin, 'title_add', 'wrestler', wrestlerId, data, transaction);
+  });
+}
+// Одоогийн цолыг өөрчлөхгүй: ажилтан шалгаад өөрөө сонгоно (PUT wrestlers/:id)
+function removeTitle(wrestlerId, id, admin) {
+  return tx(null, async (transaction) => {
+    await lockWrestler(wrestlerId, transaction);
+    const row = await WrestlerTitle.findOne({ where: { id, wrestlerId }, transaction });
+    if (!row) throw notFound('Цолны бичлэг олдсонгүй.');
+    const { titleId, year, naadam } = row;
+    await row.destroy({ transaction });
+    await audit(admin, 'title_delete', 'wrestler', wrestlerId, { titleId, year, naadam }, transaction);
+  });
+}
+
 async function submitTitle(wrestlerId, data, savePhoto) {
-  if (!await Title.findByPk(data.titleId)) throw bad('Цол буруу байна.');
-  if (data.year > Number(today().slice(0, 4))) throw bad('Авсан он ирээдүйд байж болохгүй.');
+  await assertTitleData(data);
   const where = { wrestlerId, titleId: data.titleId };
   if (await WrestlerTitle.count({ where })) throw conflict('Энэ цол танд аль хэдийн бүртгэлтэй байна.');
   if (await TitleRequest.count({ where: { ...where, status: 'pending' } })) throw conflict('Энэ цолны хүсэлтийг холбоо шалгаж байна.');
@@ -159,6 +184,14 @@ async function lockWrestler(id, transaction) {
   return w;
 }
 
+// Цолны түүхэнд нэмнэ. Хуучин (доод) цолыг сүүлд нэмбэл одоогийн цол буурахгүй.
+async function grantTitle(w, { titleId, year, naadam }, transaction) {
+  const row = await WrestlerTitle.create({ wrestlerId: w.id, titleId, year, naadam }, { transaction });
+  const [current, next] = await Promise.all([w.titleId, titleId].map((id) => id && Title.findByPk(id, { transaction })));
+  if (!current || next.order > current.order) await w.update({ titleId }, { transaction });
+  return row;
+}
+
 // Төрөл бүр: Model, approve (мөр түгжээтэй үед ажиллана), before (түүнээс өмнө авах түгжээ)
 const TYPES = {
   entries: {
@@ -195,10 +228,7 @@ const TYPES = {
     async approve(request, { transaction }) {
       const w = await lockWrestler(request.wrestlerId, transaction);
       const { titleId, year, naadam } = request;
-      await WrestlerTitle.create({ wrestlerId: w.id, titleId, year, naadam }, { transaction });
-      const [current, next] = await Promise.all([w.titleId, titleId].map((id) => id && Title.findByPk(id, { transaction })));
-      // Хуучин (доод) цолоо сүүлд мэдүүлбэл одоогийн цол буурахгүй
-      if (!current || next.order > current.order) await w.update({ titleId }, { transaction });
+      await grantTitle(w, { titleId, year, naadam }, transaction);
     },
   },
   profiles: {
@@ -238,5 +268,5 @@ async function decide(type, id, { approve, reason = '', admin, options = {} }) {
 }
 
 module.exports = {
-  TYPES, FIELD_RULES, approvedCount, submitEntry, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, submitProfileChange, decide,
+  TYPES, FIELD_RULES, approvedCount, submitEntry, cancelEntry, addEntries, withdrawEntry, submitRole, submitTitle, addTitle, removeTitle, submitProfileChange, decide,
 };

@@ -29,11 +29,12 @@ async function bouts(id, { limit = 10, tournamentId } = {}) {
 async function standings(ids) {
   const rows = await Match.findAll({
     where: { [Op.or]: [{ redId: ids }, { blueId: ids }] },
-    include: [{ association: 'tournament', where: { status: 'live' }, attributes: [] }],
+    include: [{ association: 'tournament', where: { status: 'live' }, attributes: ['confirmedRound'] }],
     order: [['tournamentId', 'ASC'], ['round', 'ASC']],
   });
   const out = new Map();
   for (const m of rows) {
+    if (m.round > m.tournament.confirmedRound) continue; // батлаагүй оноолт нууц
     for (const id of [m.redId, m.blueId]) {
       if (!ids.includes(id)) continue;
       const won = m.winnerId === id;
@@ -46,7 +47,7 @@ async function standings(ids) {
 
 async function titlesOf(wrestlerId) {
   const rows = await WrestlerTitle.findAll({ where: { wrestlerId }, include: ['title'], order: [['year', 'DESC'], ['id', 'DESC']] });
-  return rows.map((r) => ({ year: r.year, naadam: r.naadam, title: titleView(r.title) }));
+  return rows.map((r) => ({ id: r.id, year: r.year, naadam: r.naadam, title: titleView(r.title) }));
 }
 
 async function naadamOf(wrestlerId) {

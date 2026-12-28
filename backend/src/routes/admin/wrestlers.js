@@ -4,8 +4,10 @@ const { TITLE_LEVELS } = require('../../config/constants');
 const audit = require('../../services/audit');
 const { bad, conflict } = require('../../services/errors');
 const { removePublic, savePublic } = require('../../services/files');
+const { addTitle, removeTitle } = require('../../services/requests');
 const tx = require('../../services/tx');
-const { validate, findOr404, paginate, queryEnum, searchWhere } = require('../../services/validate');
+const { titlesOf } = require('../../services/wrestlers');
+const { validate, findOr404, paginate, parseId, queryEnum, searchWhere } = require('../../services/validate');
 const { bio } = require('../../services/views');
 const { requireOwner } = require('../../middleware/auth');
 const upload = require('../../middleware/upload');
@@ -36,7 +38,29 @@ router.get('/', async (req, res) => {
     where: searchWhere(req, ['name', 'aimag']), include: [{ association: 'title', ...(level && { where: { level } }) }], order: [['name', 'ASC'], ['id', 'ASC']],
   }, (rows) => rows.map(view)));
 });
-router.get('/:id', async (req, res) => res.json(view(await find(req.params.id))));
+// Хэнтэй холбогдсоныг зөвхөн энд, админд харуулна
+router.get('/:id', async (req, res) => {
+  const w = await findOr404(Wrestler, req.params.id, { include: ['title', 'user'] }, 'Бөх олдсонгүй.');
+  res.json({ ...view(w), user: w.user && { name: w.user.name, phone: w.user.phone } });
+});
+
+const titles = async (id) => ({ wrestler: view(await find(id)), titles: await titlesOf(id) });
+router.get('/:id/titles', async (req, res) => res.json(await titlesOf((await find(req.params.id)).id)));
+router.post('/:id/titles', async (req, res) => {
+  const data = validate(req.body, {
+    titleId: { label: 'Цол', type: 'int', required: true },
+    year: { label: 'Авсан он', type: 'int', required: true, min: 1950 },
+    naadam: { label: 'Аль наадам', max: 200 },
+  });
+  const w = await find(req.params.id);
+  await addTitle(w.id, { naadam: '', ...data }, req.admin);
+  res.status(201).json(await titles(w.id));
+});
+router.delete('/:id/titles/:rowId', async (req, res) => {
+  const w = await find(req.params.id);
+  await removeTitle(w.id, parseId(req.params.rowId), req.admin);
+  res.json(await titles(w.id));
+});
 
 router.post('/', async (req, res) => {
   const data = await read(req.body);

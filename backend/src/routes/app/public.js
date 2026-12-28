@@ -2,13 +2,13 @@ const router = require('express').Router();
 const { PointRule, Title, Tournament, Wrestler } = require('../../models');
 const { TITLE_LEVELS } = require('../../config/constants');
 const { totals } = require('../../services/points');
-const { getRanking, rankOf } = require('../../services/ranking');
+const { getRanking, rankOf, topRanking } = require('../../services/ranking');
 const { seasonRecord } = require('../../services/records');
 const { bio, card, tournamentView } = require('../../services/views');
-const { PUBLIC, withChampion, liveTournament, progress, upcoming, withCounts } = require('../../services/tournaments');
+const { PUBLIC, withChampion, liveTournament, publicProgress, upcoming, withCounts } = require('../../services/tournaments');
 const { bouts, naadamOf, standings, titlesOf } = require('../../services/wrestlers');
 const { bad, notFound } = require('../../services/errors');
-const { findOr404, paginate, queryEnum, queryText, searchWhere } = require('../../services/validate');
+const { findOr404, paginate, queryEnum, queryId, queryText, searchWhere } = require('../../services/validate');
 
 // Бүгд нэвтрэлтгүй. Хариунд зөвхөн services/views.js-д нэрлэсэн талбар гарна.
 
@@ -17,19 +17,15 @@ router.get('/home', async (req, res) => {
     liveTournament(),
     upcoming(),
     Tournament.findOne({ where: { status: 'finished' }, include: withChampion, order: [['date', 'DESC'], ['id', 'DESC']] }),
-    getRanking(),
+    topRanking(3),
   ]);
-  let current = null;
-  if (live) {
-    const { rounds, lastResultId, ...rest } = await progress(live);
-    current = { ...tournamentView(live), ...rest };
-  }
   res.json({
     state: live ? 'live' : 'quiet',
-    live: current,
+    // Зөвхөн тойм: апп 5 секунд тутам ачаална. Давааны бүх хос tournaments/:id-д.
+    live: live && { ...tournamentView(live), ...await publicProgress(live) },
     upcoming: await withCounts(soon.slice(0, 5)),
     lastChampion: last && { tournament: { id: last.id, name: last.name, date: last.date }, wrestler: card(last.champion) },
-    ranking: { year: ranking.year, currentYear: ranking.currentYear, top: ranking.items.slice(0, 3).map(({ history, ...r }) => r) },
+    ranking,
   });
 });
 
@@ -40,13 +36,14 @@ router.get('/tournaments', async (req, res) => {
   }, withCounts));
 });
 
+// Тойм + нэг даваа. ?round=N, өгөхгүй бол одоогийн батлагдсан даваа. Батлаагүй даваа 404.
 router.get('/tournaments/:id', async (req, res) => {
+  const round = queryId(req, 'round');
+  if (round === 0) throw bad('Даваа буруу байна.');
   const t = await findOr404(Tournament, req.params.id, { include: withChampion });
   if (t.status === 'draft') throw notFound();
   const [view] = await withCounts([t]);
-  // Эхлэхээс өмнөх оноолт урьдчилсан (админ сольж магадгүй) тул нийтлэхгүй
-  const { lastResultId, ...rest } = await progress(t);
-  res.json({ ...view, ...(t.currentRound ? rest : { wrestlers: 0, remaining: 0, totalRounds: 0, live: [], next: [], lastResults: [], rounds: [] }) });
+  res.json({ ...view, ...await publicProgress(t, round ?? 'current') });
 });
 
 router.get('/wrestlers', async (req, res) => {
