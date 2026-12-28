@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 const bracket = require('../src/services/bracket');
+const migrate = require('../src/migrate');
 const { db, api } = h;
 
 test.before(h.setup);
@@ -57,4 +58,15 @@ test('чөлөөтэй давсан нь ялалт биш', async () => {
   for (const w of list) await follow(token, w);
   assert.equal(await db.Match.count({ where: { tournamentId: t.id, bye: true, status: 'done' } }), 1);
   assert.deepEqual(await wins(token), [[], [], []]);
+});
+
+test('migrate: хуучин санд matches.winner_id индекс нэмнэ, дахин ажиллуулахад алдаагүй', async () => {
+  const indexes = async () => (await db.sequelize.query("SELECT indexdef FROM pg_indexes WHERE tablename = 'matches' AND indexname = 'matches_winner_idx'"))[0];
+  await db.sequelize.query('DROP INDEX IF EXISTS matches_winner_idx');
+  assert.equal((await indexes()).length, 0);
+  await migrate();
+  await migrate();
+  const [index, ...rest] = await indexes();
+  assert.match(index?.indexdef ?? '', /\(winner_id\)/);
+  assert.equal(rest.length, 0);
 });
