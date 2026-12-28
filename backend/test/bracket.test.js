@@ -140,7 +140,7 @@ test('"Ирлээ": зөвхөн өөрийн тал, хос солигдохо�
   const { t } = await h.tournament({ n: 4 });
   await h.begin(t.id);
   const [a, b] = await current(t);
-  await bracket.setReady(a.blueId, true);
+  await bracket.setReady(a.blueId, a.id, true);
   await a.reload();
   assert.ok(a.blueReadyAt);
   assert.equal(a.redReadyAt, null);
@@ -149,12 +149,12 @@ test('"Ирлээ": зөвхөн өөрийн тал, хос солигдохо�
   await bracket.confirmRound(t.id);
   await a.reload();
   assert.equal(a.blueReadyAt, null);
-  await bracket.setReady(a.redId, true);
-  await bracket.setReady(a.redId, false);
+  await bracket.setReady(a.redId, a.id, true);
+  await bracket.setReady(a.redId, a.id, false);
   await a.reload();
   assert.equal(a.redReadyAt, null);
   await bracket.setResult(a.id, a.redId);
-  await assert.rejects(bracket.setReady(a.blueId, true), { status: 409 });
+  await assert.rejects(bracket.setReady(a.blueId, a.id, true), { status: 409 });
 });
 
 test('дараагийн давааны оноолт батлагдах хүртэл: дүн, эхлүүлэх, "Ирлээ" 409; солиод батална', async () => {
@@ -165,7 +165,7 @@ test('дараагийн давааны оноолт батлагдах хүрт
   assert.deepEqual([t.currentRound, t.confirmedRound], [2, 1]);
   await assert.rejects(bracket.startMatch(a.id), { status: 409 });
   await assert.rejects(bracket.setResult(a.id, a.redId), { status: 409 });
-  await assert.rejects(bracket.setReady(a.redId, true), { status: 409 });
+  await assert.rejects(bracket.setReady(a.redId, a.id, true), { status: 409 });
   await bracket.swap(t.id, a.redId, b.redId);
 
   // Ажилтны харснаас өөрчлөгдсөн оноолтыг батлахгүй

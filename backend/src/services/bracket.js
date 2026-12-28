@@ -217,20 +217,18 @@ function finish(tournamentId, { admin, transaction: outer } = {}) {
 }
 
 // "Би танхимд ирлээ" / болих
-function setReady(wrestlerId, ready, { transaction: outer } = {}) {
+const READY_CHANGED = 'Таны барилдаан өөрчлөгдсөн байна. Дахин ачаална уу.';
+
+// matchId: бөх дэлгэц дээрээ харсан барилдаан. Хоцорсон хүсэлт дараагийн барилдаанд тооцогдохгүй.
+function setReady(wrestlerId, matchId, ready, { transaction: outer } = {}) {
   return tx(outer, async (transaction) => {
-    const mine = { [Op.or]: [{ redId: wrestlerId }, { blueId: wrestlerId }] };
-    const found = await Match.findOne({
-      where: { ...mine, status: 'pending' },
-      include: [{ association: 'tournament', where: { status: 'live' }, attributes: [] }],
-      order: [['id', 'DESC']],
-      transaction,
-    });
-    if (!found) throw conflict('Танд хүлээгдэж буй барилдаан алга.');
-    const { tournament, match } = await lockMatch(found.id, transaction);
-    if (!isConfirmed(tournament)) throw conflict('Өрсөлдөгч тань хараахан тодроогүй байна.');
+    const mine = { id: matchId, [Op.or]: [{ redId: wrestlerId }, { blueId: wrestlerId }] };
+    // Оноолт дахин хийгдвэл барилдаан нь устсан байж болно: байхгүй, өөр хүнийх хоёр ижил хариутай
+    if (!await Match.count({ where: mine, transaction })) throw conflict(READY_CHANGED);
+    const { tournament, match } = await lockMatch(matchId, transaction);
     const side = match.redId === wrestlerId ? 'redReadyAt' : match.blueId === wrestlerId ? 'blueReadyAt' : null;
-    if (match.status !== 'pending' || !side) throw conflict('Оноолт өөрчлөгдсөн байна. Дахин ачаална уу.');
+    if (!side || tournament.status !== 'live' || match.round !== tournament.currentRound || !isConfirmed(tournament)) throw conflict(READY_CHANGED);
+    if (match.status !== 'pending') throw conflict('Таны барилдаан эхэлсэн байна.');
     // Дахин дарвал анхны цаг хэвээр
     return match.update({ [side]: ready ? match[side] ?? clock.now() : null }, { transaction });
   });

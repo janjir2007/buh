@@ -99,6 +99,8 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   let home = await get('/api/app/bukh/home', token);
   assert.equal(home.state, 'match_day');
   assert.equal(home.match.opponent.name, 'О.Ундрахбилэг');
+  const first = home.match.id;
+  const ready = (matchId) => h.api('POST', '/api/app/bukh/ready', { token, body: { matchId } });
   assert.equal(home.ahead, 0);
   assert.equal(home.now.length, 1);
   assert.deepEqual(home.beatenToday.map((b) => b.opponent.name), ['М.Сэргэлэнбат', 'Ц.Равдан', 'А.Эрхэмбаяр']);
@@ -114,7 +116,7 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   // Даваа дууссан ч оноолтыг батлах хүртэл "Та яллаа": өрсөлдөгч нь хаана ч харагдахгүй
   home = await get('/api/app/bukh/home', token);
   assert.deepEqual([home.state, home.nextRound], ['won', 5]);
-  assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 409);
+  assert.equal((await ready(first)).status, 409);
   const id = home.tournament.id;
   const hidden = await get(`/api/app/tournaments/${id}`);
   assert.deepEqual([hidden.currentRound, hidden.roundConfirmed, hidden.rounds.length, hidden.round.round, hidden.next.length, hidden.remaining], [5, false, 4, 4, 0, 4]);
@@ -127,13 +129,15 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   assert.equal((await post('confirm-round', { round: 5 })).status, 400);
   assert.equal((await post('confirm-round', { round: 5, drawKey: 'хуучин' })).status, 409);
   assert.equal((await post('confirm-round', { round: 5, drawKey: draw.drawKey })).body.roundConfirmed, true);
-  assert.equal((await get('/api/app/bukh/home', token)).state, 'match_day');
-  assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 200);
+  home = await get('/api/app/bukh/home', token);
+  assert.equal(home.state, 'match_day');
+  const second = home.match.id;
+  assert.equal((await ready(second)).status, 200);
 
   // "Оноолтыг засах": дахин нуугдана
   assert.equal((await post('unconfirm-round')).body.roundConfirmed, false);
   assert.equal((await get('/api/app/bukh/home', token)).state, 'won');
-  assert.equal((await h.api('POST', '/api/app/bukh/ready', { token })).status, 409);
+  assert.equal((await ready(second)).status, 409);
   await post('confirm-round', { round: 5, drawKey: draw.drawKey });
   home = await get('/api/app/bukh/home', token);
   assert.deepEqual([home.state, home.round], ['match_day', 5]);

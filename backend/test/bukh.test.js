@@ -1,0 +1,116 @@
+// Бөхийн нүүр: "Би танхимд ирлээ" зөвхөн одоогийн барилдаанд; "Та яллаа", "хасагдсан" тэр өдрийн эцэс хүртэл
+const { test, before, after, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const h = require('./helpers');
+const bracket = require('../src/services/bracket');
+
+const { db, api } = h;
+before(h.setup);
+after(h.teardown);
+afterEach(h.realTime);
+
+async function linked(w) {
+  const phone = h.nextPhone();
+  await api('POST', '/api/app/auth/register/code', { body: { phone } });
+  const { token, user } = (await api('POST', '/api/app/auth/register', { body: { name: 'Бөх', phone, password: 'password-1', code: '1234' } })).body;
+  await w.update({ userId: user.id });
+  return token;
+}
+const ready = (token, matchId, on = true) => api(on ? 'POST' : 'DELETE', '/api/app/bukh/ready', { token, body: { matchId } });
+const home = async (token) => (await api('GET', '/api/app/bukh/home', { token })).body;
+const current = (t) => db.Match.findAll({ where: { tournamentId: t.id, round: t.currentRound }, order: [['position', 'ASC']] });
+const sideOf = (m, id) => (m.redId === id ? m.redReadyAt : m.blueReadyAt);
+
+async function cup(n, fields) {
+  const { t } = await h.tournament({ n, ...fields });
+  await h.begin(t.id);
+  await t.reload();
+  const [m] = await current(t);
+  const me = await db.Wrestler.findByPk(m.redId);
+  return { t, m, me, token: await linked(me) };
+}
+
+test('"Ирлээ", Болих: дугааргүй 400, өөр хүний, байхгүй барилдаан 409', async () => {
+  const { t, m, me, token } = await cup(4);
+  const [, other] = await current(t);
+  for (const on of [true, false]) {
+    assert.equal((await api(on ? 'POST' : 'DELETE', '/api/app/bukh/ready', { token })).status, 400);
+    assert.equal((await ready(token, other.id, on)).status, 409);
+    assert.equal((await ready(token, 999999, on)).status, 409);
+  }
+  const ok = await ready(token, m.id);
+  assert.deepEqual([ok.status, ok.body.matchId, Boolean(ok.body.readyAt)], [200, m.id, true]);
+  assert.ok(sideOf(await m.reload(), me.id));
+  assert.equal((await ready(token, m.id, false)).body.readyAt, null);
+});
+
+test('"Ирлээ", Болих: барилдаан эхэлсэн, эсвэл оноолтыг буцааж авсан бол 409, юу ч өөрчлөхгүй', async () => {
+  const { t, m, me, token } = await cup(4);
+  await ready(token, m.id);
+  await bracket.unconfirmRound(t.id);
+  for (const on of [true, false]) assert.equal((await ready(token, m.id, on)).status, 409);
+  await bracket.confirmRound(t.id);
+  await bracket.startMatch(m.id);
+  const before = sideOf(await m.reload(), me.id);
+  for (const on of [true, false]) assert.equal((await ready(token, m.id, on)).status, 409);
+  assert.deepEqual(sideOf(await m.reload(), me.id), before);
+});
+
+test('хоцорсон "Ирлээ" дараагийн давааны барилдаанд тооцогдохгүй', async () => {
+  const { t, m, me, token } = await cup(4);
+  const [, b] = await current(t);
+  await bracket.setResult(m.id, me.id);
+  await bracket.setResult(b.id, b.redId);
+  await t.reload();
+  await bracket.confirmRound(t.id);
+  const [final] = await current(t);
+  for (const on of [true, false]) assert.equal((await ready(token, m.id, on)).status, 409);
+  await final.reload();
+  assert.deepEqual([final.redReadyAt, final.blueReadyAt], [null, null]);
+  assert.equal((await ready(token, final.id)).status, 200);
+});
+
+// 2 бөхтэй тэмцээн: нэг барилдаан = финал
+async function finished(at, win) {
+  h.at(at);
+  const c = await cup(2, { date: h.today() });
+  await bracket.setResult(c.m.id, win ? c.me.id : c.m.blueId);
+  const live = await home(c.token);
+  await bracket.finish(c.t.id);
+  return { ...c, live };
+}
+
+test('түрүүлсэн, хасагдсан нүүр тэмцээн дууссаны дараа УБ цагаар тэр өдрийн эцэс хүртэл', async () => {
+  for (const win of [true, false]) {
+    // УБ 21:00
+    const { token, live, m } = await finished('2026-12-28T13:00:00Z', win);
+    assert.equal(live.state, win ? 'won' : 'out');
+    h.at('2026-12-28T15:59:00Z'); // УБ 23:59
+    const same = await home(token);
+    assert.deepEqual([same.state, same.champion, same.beatenToday.length], [win ? 'won' : 'out', win ? true : undefined, win ? 1 : 0]);
+    assert.equal((await ready(token, m.id)).status, 409);
+    h.at('2026-12-28T16:01:00Z'); // УБ маргааш 00:01
+    assert.equal((await home(token)).state, 'normal');
+  }
+});
+
+test('тэр өдөр өөр амьд тэмцээнтэй бол түүнийх нь; амьд хоёроос хараахан дуусаагүй барилдаантай нь эхэнд', async () => {
+  const { me, token, t: first } = await finished('2026-12-28T04:00:00Z', false);
+  assert.equal((await home(token)).tournament.id, first.id);
+  const join = async (at) => {
+    h.at(at);
+    const { t } = await h.tournament({ n: 1, date: h.today() });
+    await db.Entry.create({ tournamentId: t.id, wrestlerId: me.id, status: 'approved' });
+    await h.begin(t.id);
+    await t.reload();
+    return t;
+  };
+  const second = await join('2026-12-28T06:00:00Z');
+  let now = await home(token);
+  assert.deepEqual([now.state, now.tournament.id], ['match_day', second.id]);
+  const third = await join('2026-12-28T07:00:00Z');
+  const [m] = await current(third);
+  await bracket.setResult(m.id, m.redId === me.id ? m.blueId : m.redId);
+  now = await home(token);
+  assert.deepEqual([now.state, now.tournament.id], ['match_day', second.id]);
+});

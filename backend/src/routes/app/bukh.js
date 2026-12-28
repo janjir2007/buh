@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { Op, col } = require('sequelize');
 const { Entry, Match, ProfileChange, Title, TitleRequest, Tournament } = require('../../models');
 const bracket = require('../../services/bracket');
+const { clock, today } = require('../../services/dates');
 const { notFound } = require('../../services/errors');
 const { withPrivate } = require('../../services/files');
 const { pointHistory, rankOf } = require('../../services/ranking');
@@ -24,18 +25,31 @@ async function upcomingFor(wrestlerId) {
   return list.map((t) => ({ ...t, entry: entryView(entries.filter((e) => e.tournamentId === t.id).at(-1)) }));
 }
 
-async function matchDay(id) {
-  // Явагдаж буй тэмцээн дэх миний хамгийн сүүлийн барилдаан
-  // Батлаагүй давааны оноолтыг харуулахгүй: тэр хүртэл "Та яллаа" хэвээр
-  const last = await Match.findOne({
+// Миний өнөөдрийн хамгийн сүүлийн барилдаан.
+// Дууссан тэмцээнийх УБ цагаар тэр өдрийн эцэс хүртэл үлдэнэ, амьд тэмцээнтэй бол тэр нь эхэнд.
+// Батлаагүй давааны оноолтыг харуулахгүй: тэр хүртэл "Та яллаа" хэвээр.
+async function lastToday(id) {
+  const dayAgo = new Date(clock.now().getTime() - 24 * 3600 * 1000);
+  const rows = await Match.findAll({
     where: { [Op.or]: [{ redId: id }, { blueId: id }], round: { [Op.lte]: col('tournament.confirmed_round') } },
-    include: [...sides, { association: 'tournament', where: { status: 'live' } }],
+    include: [...sides, {
+      association: 'tournament', where: { [Op.or]: [{ status: 'live' }, { status: 'finished', finishedAt: { [Op.gt]: dayAgo } }] },
+    }],
     order: [[{ model: Tournament, as: 'tournament' }, 'startedAt', 'DESC'], ['round', 'DESC']],
   });
+  // Тэмцээн бүрээс зөвхөн сүүлийн даваа: түүнээс өмнөх нь үргэлж дууссан
+  const last = rows.filter((m, i) => rows.findIndex((x) => x.tournamentId === m.tournamentId) === i);
+  const live = last.filter((m) => m.tournament.status === 'live');
+  return live.find((m) => m.status !== 'done') ?? live[0]
+    ?? last.find((m) => m.tournament.status === 'finished' && today(m.tournament.finishedAt) === today()) ?? null;
+}
+
+async function matchDay(id) {
+  const last = await lastToday(id);
   if (!last) return null;
   const { tournament } = last;
-  const today = await bouts(id, { tournamentId: tournament.id, limit: 20 });
-  const base = { tournament: tournamentView(tournament), beatenToday: today.filter((b) => b.won) };
+  const played = await bouts(id, { tournamentId: tournament.id, limit: 20 });
+  const base = { tournament: tournamentView(tournament), beatenToday: played.filter((b) => b.won) };
   if (last.status !== 'done') {
     const round = await matchesOf(tournament.id, { round: last.round });
     const mine = last.redId === id;
@@ -92,7 +106,8 @@ router.delete('/tournaments/:id/entry', async (req, res) => {
 });
 
 const ready = (value) => async (req, res) => {
-  const m = await bracket.setReady(req.wrestler.id, value);
+  const { matchId } = validate(req.body ?? {}, { matchId: { label: 'Барилдаан', type: 'int', required: true, min: 1 } });
+  const m = await bracket.setReady(req.wrestler.id, matchId, value);
   res.json({ matchId: m.id, readyAt: m.redId === req.wrestler.id ? m.redReadyAt : m.blueReadyAt });
 };
 router.post('/ready', ready(true));

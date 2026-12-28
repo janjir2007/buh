@@ -2,6 +2,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const h = require('./helpers');
+const { Op } = require('sequelize');
 const bracket = require('../src/services/bracket');
 
 const { api, db, JPG } = h;
@@ -127,7 +128,8 @@ test('нийтийн хариунд утас, userId, хувийн зураг х
   const { t, list } = await h.tournament({ n: 3 });
   await db.Entry.create({ tournamentId: t.id, wrestlerId: me.w.id, status: 'approved' });
   await h.begin(t.id);
-  await bracket.setReady(me.w.id, true);
+  const mine = await db.Match.findOne({ where: { tournamentId: t.id, [Op.or]: [{ redId: me.w.id }, { blueId: me.w.id }] } });
+  await bracket.setReady(me.w.id, mine.id, true);
   await db.PointEntry.create({ wrestlerId: me.w.id, date: h.today(), points: 10, source: 'import' });
 
   const urls = ['home', 'tournaments', `tournaments/${t.id}`, 'wrestlers?limit=100', `wrestlers/${me.w.id}`, `wrestlers/${list[0].id}`, 'ranking', 'point-rules'];
@@ -232,10 +234,11 @@ test('"Ирлээ" админд харагдана', async () => {
   const { t } = await h.tournament({ n: 1 });
   await db.Entry.create({ tournamentId: t.id, wrestlerId: me.w.id, status: 'approved' });
   await h.begin(t.id);
-  assert.ok((await api('POST', '/api/app/bukh/ready', { token: me.token })).body.readyAt);
+  const body = { matchId: (await api('GET', '/api/app/bukh/home', { token: me.token })).body.match.id };
+  assert.ok((await api('POST', '/api/app/bukh/ready', { token: me.token, body })).body.readyAt);
   const [m] = (await api('GET', `/api/admin/tournaments/${t.id}`, { token: staff })).body.rounds[0].matches;
   assert.ok(m.red.id === me.w.id ? m.redReadyAt && !m.blueReadyAt : m.blueReadyAt && !m.redReadyAt);
-  assert.equal((await api('DELETE', '/api/app/bukh/ready', { token: me.token })).body.readyAt, null);
+  assert.equal((await api('DELETE', '/api/app/bukh/ready', { token: me.token, body })).body.readyAt, null);
 });
 
 test('эрх: ажилтан, онооны дүрэм, audit зөвхөн owner', async () => {
