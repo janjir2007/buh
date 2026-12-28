@@ -177,6 +177,50 @@ const PARTS = {
     await compare("44-wrestler-record", 2, 0);
     await compare("45-wrestler-bio", 3, 1);
   }],
+
+  ranking: [13, async ({ open, tap, shot, each, wait, block, hang, unblock, offline, reply, compare }) => {
+    const ranking = async () => {
+      await open();
+      await tap("Чансаа");
+      await wait(700);
+    };
+    await ranking();
+    await shot("50-ranking", { rest: true });
+    await each(({ page }) => page.getByRole("button", { name: /^4\s/ }).first().click());
+    await wait(700);
+    await shot("51-ranking-history");
+    await offline(true);
+    await wait(300);
+    await each(({ page }) => page.getByRole("button", { name: /^6\s/ }).first().click());
+    await wait(500);
+    await shot("52-ranking-history-no-internet");
+    await tap("Онооны дүрэм");
+    await wait(500);
+    await shot("53-rules-no-internet");
+    await offline(false);
+    await tap("Дахин оролдох");
+    await wait(700);
+    await shot("54-rules", { rest: true });
+    await each(({ page }) => page.getByRole("button", { name: /цолтой бөх/ }).first().click());
+    await wait(500);
+    await shot("55-rules-pick");
+    await ranking();
+    await tap("Аймгийн");
+    await wait(700);
+    await shot("56-ranking-aimag");
+    await reply("/ranking?page=1&limit=50", { year: 2026, currentYear: 2027, items: [], total: 0, page: 1, pages: 0 });
+    await ranking();
+    await shot("57-ranking-empty");
+    await block();
+    await ranking();
+    await shot("58-ranking-no-internet");
+    await unblock();
+    await hang();
+    await ranking();
+    await shot("59-ranking-loading");
+    await compare("50-ranking", 2, 2);
+    await compare("54-rules", 3, 0);
+  }],
 };
 
 (async () => {

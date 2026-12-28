@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/nav_bar.dart';
 import 'fan/home_screen.dart';
 import 'fan/matches_screen.dart';
+import 'fan/ranking_screen.dart';
 import 'fan/wrestlers_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -44,7 +45,7 @@ class _ShellState extends State<Shell> {
         if (!popped) state.goTab(AppState.homeTab);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: matches ? lightIcons : darkIcons,
+        value: matches || state.tab == AppState.rankingTab ? lightIcons : darkIcons,
         child: Scaffold(
           body: IndexedStack(
             index: state.tab,
@@ -53,7 +54,7 @@ class _ShellState extends State<Shell> {
                 SafeArea(bottom: false, child: HomeScreen(_home)),
                 MatchesScreen(_home, active: front && matches),
                 SafeArea(bottom: false, child: WrestlersScreen(active: state.tab == AppState.wrestlersTab)),
-                const SoonView('Чансаа'),
+                RankingScreen(active: state.tab == AppState.rankingTab),
               ].indexed)
                 // Харагдахгүй таб дээр анимаци, барилдааны цаг зогсоно
                 TickerMode(enabled: i == state.tab, child: page),
@@ -64,22 +65,4 @@ class _ShellState extends State<Shell> {
       ),
     );
   }
-}
-
-/// Дараагийн алхамд хийгдэх таб
-class SoonView extends StatelessWidget {
-  final String title;
-  const SoonView(this.title, {super.key});
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: ts(26, weight: w800, height: 1.15, em: -0.02)),
-        const SizedBox(height: 6),
-        Text('Удахгүй', style: ts(17, color: C.mute)),
-      ],
-    ),
-  );
 }

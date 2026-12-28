@@ -391,7 +391,13 @@ class PagedList<T> extends StatelessWidget {
   final EdgeInsets padding;
   final Widget Function(T) row;
   final List<Widget> head;
-  const PagedList({super.key, required this.list, required this.padding, required this.row, this.head = const []});
+
+  /// [head]-ээс бусад мөрийн хажуугийн зай
+  final double side;
+
+  /// Толгойд аль хэдийн харуулсан эхний мөрийн тоо
+  final int skip;
+  const PagedList({super.key, required this.list, required this.padding, required this.row, this.head = const [], this.side = 0, this.skip = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -405,24 +411,29 @@ class PagedList<T> extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         itemCount: head.length + 1 + items.length + 1,
-        itemBuilder: (_, i) {
-          if (i < head.length) return head[i];
-          i -= head.length + 1;
-          if (i < 0) return StaleLine(failedNext ? null : list.error);
-          if (i < items.length) {
-            if (i >= items.length - 10 && list.error == null) unawaited(list.next());
-            return row(items[i]);
-          }
-          if (failedNext) {
-            return Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: Column(children: [StaleLine(list.error), RetryButton(list.next)]),
-            );
-          }
-          return list.more ? const Padding(padding: EdgeInsets.all(20), child: LoadingView()) : const DemoNote(top: 12);
-        },
+        itemBuilder: (_, i) => i < head.length
+            ? head[i]
+            : Padding(
+                padding: EdgeInsets.symmetric(horizontal: side),
+                child: _item(i - head.length - 1, items, failedNext),
+              ),
       ),
     );
+  }
+
+  Widget _item(int i, List<T> items, bool failedNext) {
+    if (i < 0) return StaleLine(failedNext ? null : list.error);
+    if (i < items.length) {
+      if (i >= items.length - 10 && list.error == null) unawaited(list.next());
+      return i < skip ? const SizedBox.shrink() : row(items[i]);
+    }
+    if (failedNext) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Column(children: [StaleLine(list.error), RetryButton(list.next)]),
+      );
+    }
+    return list.more ? const Padding(padding: EdgeInsets.all(20), child: LoadingView()) : const DemoNote(top: 12);
   }
 }
 
@@ -439,43 +450,47 @@ class DemoNote extends StatelessWidget {
       : const SizedBox.shrink();
 }
 
-/// Доороос гарах цонх (дизайны "Бөхийн 3 энгийн дүрэм")
+/// Доороос гарах цонх: агуулга нь багтахгүй бол дотроо гүйлгэнэ
+Future<T?> openSheet<T>(BuildContext context, {required EdgeInsets padding, required WidgetBuilder builder}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.white,
+  barrierColor: C.ink.withValues(alpha: 0.6),
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(duration: Duration(milliseconds: 250), reverseDuration: Duration(milliseconds: 200)),
+  builder: (context) => SafeArea(
+    child: SingleChildScrollView(padding: padding, child: builder(context)),
+  ),
+);
+
+/// Гарчиг, ганц товчтой цонх (дизайны "Бөхийн 3 энгийн дүрэм")
 Future<void> showSheet(BuildContext context, {required String title, required Widget child, required String button, VoidCallback? onButton}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      barrierColor: C.ink.withValues(alpha: 0.6),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-          ? AnimationStyle.noAnimation
-          : const AnimationStyle(duration: Duration(milliseconds: 250), reverseDuration: Duration(milliseconds: 200)),
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(title, style: ts(26, weight: w800, height: 1.15, em: -0.02)),
-              ),
-              const SizedBox(height: 18),
-              child,
-              const SizedBox(height: 24),
-              BigButton(
-                button,
-                color: C.blue,
-                height: 56,
-                onTap: () {
-                  Navigator.pop(context);
-                  onButton?.call();
-                },
-              ),
-            ],
+    openSheet<void>(
+      context,
+      padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(title, style: ts(26, weight: w800, height: 1.15, em: -0.02)),
           ),
-        ),
+          const SizedBox(height: 18),
+          child,
+          const SizedBox(height: 24),
+          BigButton(
+            button,
+            color: C.blue,
+            height: 56,
+            onTap: () {
+              Navigator.pop(context);
+              onButton?.call();
+            },
+          ),
+        ],
       ),
     );

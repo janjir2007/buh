@@ -19,6 +19,9 @@ String fullDate(String ymd) {
   return d == null ? '' : '${d.year} оны ${shortDate(ymd)}';
 }
 
+/// "2026-11-14" → "11/14"
+String monthDay(String ymd) => _parse(ymd) == null ? '' : ymd.substring(5).replaceFirst('-', '/');
+
 /// Улаанбаатарын өдөр (UTC+8, зуны цаггүй): утасны цагийн бүсээс хамаарахгүй
 String ubDay(DateTime utc) => utc.toUtc().add(const Duration(hours: 8)).toIso8601String().substring(0, 10);
 

@@ -102,6 +102,27 @@ class RankRow {
   RankRow(Json j) : rank = _i(j['rank']), total = _i(j['total']), wrestler = WrestlerCard(asJson(j['wrestler']));
 }
 
+/// Чансааны нэг мөрийн онооны түүх
+typedef PointItem = ({String date, String tournament, int points});
+PointItem pointItem(Json j) => (date: _s(j['date']), tournament: _s(j['tournament']), points: _i(j['points']));
+
+/// Онооны дүрэм: давсан даваа → нийт оноо. Тооцоог backend хийсэн, апп зөвхөн харуулна.
+class PointRule {
+  final int id;
+  final String name;
+  final Map<int, int> _totals;
+  PointRule(Json j)
+    : id = _i(j['id']),
+      name = _s(j['name']),
+      _totals = {
+        for (final e in asJson(j['totalByRoundsWon']).entries)
+          if (int.tryParse(e.key) != null) int.parse(e.key): _i(e.value),
+      };
+
+  int get maxRounds => _totals.keys.fold(1, (a, b) => a > b ? a : b);
+  int total(int rounds) => _totals[rounds] ?? 0;
+}
+
 class Champion {
   final int tournamentId;
   final WrestlerCard wrestler;
