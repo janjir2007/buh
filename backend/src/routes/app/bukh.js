@@ -7,6 +7,7 @@ const { notFound } = require('../../services/errors');
 const { withPrivate } = require('../../services/files');
 const { pointHistory, rankOf } = require('../../services/ranking');
 const { seasonRecord } = require('../../services/records');
+const { currentYear } = require('../../services/seasons');
 const { cancelEntry, submitEntry, submitProfileChange, submitTitle } = require('../../services/requests');
 const { sides, matchesOf, upcoming, withCounts } = require('../../services/tournaments');
 const { validate, parseId } = require('../../services/validate');
@@ -53,11 +54,12 @@ async function matchDay(id) {
   if (last.status !== 'done') {
     const round = await matchesOf(tournament.id, { round: last.round });
     const mine = last.redId === id;
+    const opponent = mine ? last.blue : last.red;
     return {
       state: 'match_day',
       ...base,
       round: last.round,
-      match: { id: last.id, status: last.status, startedAt: last.startedAt, opponent: card(mine ? last.blue : last.red) },
+      match: { id: last.id, status: last.status, startedAt: last.startedAt, opponent: { ...card(opponent), cutout: opponent.cutout } },
       readyAt: mine ? last.redReadyAt : last.blueReadyAt,
       now: round.filter((m) => m.status === 'live' && m.id !== last.id).map(matchView),
       // Надаас өмнө эхлээгүй байгаа барилдаан. 0 бол "Дараагийнх нь та".
@@ -86,7 +88,7 @@ router.get('/home', async (req, res) => {
   const [rank, season, tournaments, next, recent] = await Promise.all([
     rankOf(w.id), seasonRecord(w.id), upcomingFor(w.id), nextTitle(w), bouts(w.id, { limit: 3 }),
   ]);
-  return res.json({ wrestler: bio(w), state: 'normal', rank, season, nextTournament: tournaments[0] ?? null, nextTitle: next, recent });
+  return res.json({ wrestler: bio(w), state: 'normal', currentYear: currentYear(), rank, season, nextTournament: tournaments[0] ?? null, nextTitle: next, recent });
 });
 
 router.get('/tournaments', async (req, res) => res.json(await upcomingFor(req.wrestler.id)));

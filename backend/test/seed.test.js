@@ -56,6 +56,7 @@ test('1-р сарын 1: чансаа, нүүр, бөхийн хуудас, ми
   const home = await get('/api/app/bukh/home', await login('88110000'));
   await t.update({ status: 'live' });
   assert.equal(home.state, 'normal');
+  assert.ok(home.currentYear >= home.season.year);
   assert.deepEqual(home.rank, { year: 2026, rank: 6, total: 1700 });
   assert.deepEqual(home.season, { year: 2026, bouts: 54, wins: 38, losses: 16 });
   assert.equal(home.nextTournament.name, 'Өвлийн баярын барилдаан');
@@ -99,6 +100,7 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   let home = await get('/api/app/bukh/home', token);
   assert.equal(home.state, 'match_day');
   assert.equal(home.match.opponent.name, 'О.Ундрахбилэг');
+  assert.match(home.match.opponent.cutout, /^\/uploads\//);
   const first = home.match.id;
   const ready = (matchId) => h.api('POST', '/api/app/bukh/ready', { token, body: { matchId } });
   assert.equal(home.ahead, 0);
