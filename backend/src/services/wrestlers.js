@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { Match, NaadamResult, Title, WrestlerTitle } = require('../models');
+const { clock, today } = require('./dates');
 const { card, titleView } = require('./views');
 const { sides } = require('./tournaments');
 
@@ -48,6 +49,29 @@ async function standings(ids) {
   return out;
 }
 
+// Өнөөдрийн ялалтууд: Map(id → [{ matchId, round, final, finishedAt }]), эрт нь эхэндээ. Чөлөөтэй давсан орохгүй.
+// Апп шинэ ялалт, буцаасан дүнг matchId-аар ялгана. Дууссан тэмцээнийх тэр өдөртөө үлдэнэ (финалын ялалт алдагдахгүй).
+async function winsToday(ids) {
+  const out = new Map(ids.map((id) => [id, []]));
+  const dayAgo = new Date(clock.now().getTime() - 24 * 3600 * 1000);
+  const rows = (await Match.findAll({
+    where: { winnerId: ids, status: 'done', bye: false },
+    include: [{
+      association: 'tournament', attributes: ['status', 'finishedAt'],
+      where: { [Op.or]: [{ status: 'live' }, { status: 'finished', finishedAt: { [Op.gt]: dayAgo } }] },
+    }],
+    order: [['tournamentId', 'ASC'], ['round', 'ASC']],
+  })).filter((m) => m.tournament.status === 'live' || today(m.tournament.finishedAt) === today());
+  if (!rows.length) return out;
+  // Ганц барилдаантай даваа = финал
+  const sizes = await Match.count({ where: { tournamentId: [...new Set(rows.map((m) => m.tournamentId))] }, group: ['tournamentId', 'round'] });
+  const single = new Set(sizes.filter((s) => Number(s.count) === 1).map((s) => `${s.tournamentId}:${s.round}`));
+  for (const m of rows) {
+    out.get(m.winnerId).push({ matchId: m.id, round: m.round, final: single.has(`${m.tournamentId}:${m.round}`), finishedAt: m.finishedAt });
+  }
+  return out;
+}
+
 async function titlesOf(wrestlerId) {
   const rows = await WrestlerTitle.findAll({ where: { wrestlerId }, include: ['title'], order: [['year', 'DESC'], ['id', 'DESC']] });
   return rows.map((r) => ({ id: r.id, year: r.year, naadam: r.naadam, title: titleView(r.title) }));
@@ -66,4 +90,4 @@ async function nextTitle(wrestler) {
   return { ...titleView(t), requirement: t.requirement, naadamRounds: t.naadamRounds, bestNaadamRounds: best ?? null };
 }
 
-module.exports = { bouts, standings, titlesOf, naadamOf, nextTitle };
+module.exports = { bouts, standings, winsToday, titlesOf, naadamOf, nextTitle };
