@@ -77,6 +77,9 @@ Token: `Authorization: Bearer <token>`. Алдаа: `{ "message": "…" }` мо�
 - **`home`**: амьд тэмцээний зөвхөн тойм: одоо барилдаж буй, дараагийн 3, сүүлийн 3 дүн, `counts`. 1024 бөхтэй ч 15 KB-аас бага.
 - `GET /me/follows`: бөх бүрд `now` (амьд тэмцээн дэх байдал), `wins` (өнөөдрийн ялалтууд: `matchId`, `round`, `final`, `finishedAt`; чөлөөтэй давсан орохгүй). Апп "Яллаа!" дэлгэцийг `wins`-ээс гаргана.
 - `GET /bukh/home`: `state` = `normal`, `match_day`, `won`, `out`. `out` ба түрүүлсэн `won` сүүлийн барилдааных нь өдрийн эцэс хүртэл (УБ), тэмцээн `live` хэвээр ч; үлдсэн бөхийнх шөнөжин хэвээр. `onlyToday: false` бол ялалтууд нь нэгээс олон өдрийнх ("Энэ тэмцээнд").
+- `DELETE /bukh/tournaments/:id/entry` `{ status }`: оноолт хүртэл (`entry.canCancel`), зөвшөөрсөн ч. `status` нь апп дээр харагдаж байсан төлөв, өөрчлөгдсөн бол 409.
+- `POST /bukh/profile-changes`: `{ field, value }` эсвэл `{ changes: [{ field, value }] }` (бүгд эсвэл юу ч биш). `GET /bukh/profile`: `pending`, `rejected` (сүүлийн хүсэлт, 30 хоног).
+- `GET /bukh/titles`: `state` = `owned`, `pending`, `null` (мэдүүлж болно).
 - `POST`, `DELETE /bukh/ready` `{ matchId }`: "Би танхимд ирлээ", Болих. Одоогийн барилдаан нь биш, эхэлсэн, эсвэл оноолтыг буцааж авсан бол 409.
 - `serverTime`: `home`, `tournaments/:id` хоёрт. Апп барилдааны цагийг утасны цагаас биш, үүнээс тоолно. `finalWinner`: финал дуусмагц ялагч. Өнөөдөр дууссан тэмцээн тэр өдөртөө `home.live`-д үлдэнэ.
 - **`tournaments/:id?round=N`**: тойм + нэг даваа (`round.matches`). `round` өгөхгүй бол одоогийн батлагдсан даваа, батлаагүй даваа 404. Хариунууд gzip-ээр шахагдана.

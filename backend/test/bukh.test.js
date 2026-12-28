@@ -184,3 +184,105 @@ test('хаягдсан тэмцээн дараагийнхыг нь халхла
   await bracket.setResult(m.id, m.redId === me.id ? m.blueId : m.redId);
   assert.deepEqual([(await home(token)).state, (await home(token)).tournament.id], ['won', t.id]);
 });
+
+/* ---------- Тэмцээн, мэдээлэл, цол ---------- */
+
+const { decide } = require('../src/services/requests');
+const { transition } = require('../src/services/tournaments');
+const req = (token) => (method, path, body, file) => api(method, `/api/app/bukh/${path}`, { token, body, file });
+const open = async (fields = {}) => (await h.tournament({ status: 'registration', date: h.addDays(h.today(), 10), ...fields })).t;
+const person = async (fields = {}) => {
+  const w = await h.wrestler(fields);
+  return { w, call: req(await linked(w)) };
+};
+
+test('зөвшөөрсөн бүртгэлээ оноолт хүртэл болино; дараа нь холбоонд хандана; хуучин төлөвөөр илгээвэл 409', async () => {
+  const admin = await h.adminRow('staff');
+  const { w, call } = await person();
+  const t = await open();
+  const mine = async () => (await call('GET', 'tournaments')).body.find((x) => x.id === t.id).entry;
+  assert.equal((await call('POST', `tournaments/${t.id}/entry`)).body.canCancel, true);
+  assert.deepEqual([(await mine()).status, (await mine()).canCancel], ['pending', true]);
+  const entry = await db.Entry.findOne({ where: { tournamentId: t.id, wrestlerId: w.id } });
+  await decide('entries', entry.id, { approve: true, admin });
+  // Апп дээрээ "хүлээгдэж байна" гэж хараад дарсан: асуулгүй хасагдахгүй
+  const old = await call('DELETE', `tournaments/${t.id}/entry`, { status: 'pending' });
+  assert.equal(old.status, 409);
+  assert.deepEqual([(await mine()).status, (await mine()).canCancel], ['approved', true]);
+  assert.equal((await call('DELETE', `tournaments/${t.id}/entry`, { status: 'approved' })).status, 200);
+  assert.equal(await mine(), null);
+  assert.equal(await db.AuditLog.count({ where: { action: 'entry_cancel', entityId: t.id } }), 1);
+
+  await db.Entry.bulkCreate([w, await h.wrestler()].map((x) => ({ tournamentId: t.id, wrestlerId: x.id, status: 'approved' })));
+  await transition(t.id, 'close', admin);
+  assert.equal((await call('GET', 'entries')).body[0].canCancel, true);
+  await bracket.draw(t.id);
+  assert.equal((await call('GET', 'entries')).body[0].canCancel, false);
+  const late = await call('DELETE', `tournaments/${t.id}/entry`, { status: 'approved' });
+  assert.deepEqual([late.status, late.body.message], [409, 'Оноолт хийгдсэн тул болих боломжгүй. Холбоонд хандана уу.']);
+});
+
+test('миний тэмцээн: тэмцээн бүрээс сүүлийн хүсэлт; дууссанаас зөвхөн орсон нь, ойрынх нь эхэнд', async () => {
+  const { w, call } = await person();
+  const [soon, later, done, never] = [
+    await open({ date: h.addDays(h.today(), 3) }), await open(),
+    await open({ status: 'finished', date: h.addDays(h.today(), -9) }), await open({ status: 'finished', date: h.addDays(h.today(), -5) }),
+  ];
+  const add = (t, status, reason = '') => db.Entry.create({ tournamentId: t.id, wrestlerId: w.id, status, reason });
+  await add(later, 'rejected', 'Жин дутуу');
+  await add(later, 'pending');
+  await add(done, 'approved');
+  await add(never, 'rejected', 'x');
+  await add(soon, 'withdrawn', 'Эмчийн үзлэг');
+  const rows = (await call('GET', 'entries')).body;
+  assert.deepEqual(rows.map((e) => [e.tournament.id, e.status, e.reason]), [[soon.id, 'withdrawn', 'Эмчийн үзлэг'], [later.id, 'pending', ''], [done.id, 'approved', '']]);
+  assert.equal(rows[2].canCancel, false);
+});
+
+test('нутаг: аймаг, сум хамт, бүгд эсвэл юу ч биш; татгалзсан нь шалтгаантай, дахин илгээхэд алга болно', async () => {
+  const admin = await h.adminRow('staff');
+  const { w, call } = await person({ aimag: 'Төв', sum: 'Зуунмод' });
+  const send = (changes) => call('POST', 'profile-changes', { changes });
+  assert.equal((await send([{ field: 'aimag', value: 'Увс' }, { field: 'sum', value: '' }])).status, 400);
+  assert.equal((await send([])).status, 400);
+  assert.equal((await send([{ field: 'sum', value: 'А' }, { field: 'sum', value: 'Б' }])).status, 400);
+  assert.equal(await db.ProfileChange.count({ where: { wrestlerId: w.id } }), 0);
+  const [a, b] = (await send([{ field: 'aimag', value: 'Увс' }, { field: 'sum', value: 'Тариалан' }])).body;
+  let me = (await call('GET', 'profile')).body;
+  assert.deepEqual([me.aimag, me.sum, me.pending.map((c) => c.newValue), me.rejected], ['Төв', 'Зуунмод', ['Увс', 'Тариалан'], []]);
+  await decide('profiles', a.id, { approve: true, admin });
+  await decide('profiles', b.id, { approve: false, reason: 'Баримтгүй', admin });
+  me = (await call('GET', 'profile')).body;
+  assert.deepEqual([me.aimag, me.sum, me.pending, me.rejected.map((c) => [c.field, c.newValue, c.reason])], ['Увс', 'Зуунмод', [], [['sum', 'Тариалан', 'Баримтгүй']]]);
+  assert.equal((await call('POST', 'profile-changes', { field: 'sum', value: 'Тариалан' })).status, 201);
+  me = (await call('GET', 'profile')).body;
+  assert.deepEqual([me.pending.length, me.rejected], [1, []]);
+  // Зэрэг хоёр дарсан ч нэг л хүсэлт
+  const twice = await Promise.all([1, 2].map(() => call('POST', 'profile-changes', { field: 'weight', value: 120 })));
+  assert.deepEqual(twice.map((r) => r.status).sort(), [201, 409]);
+});
+
+test('цол: жагсаалтад байгаа, хянагдаж буй нь тэмдэгтэй; амжилтад сүүлийн хүсэлт, татгалзсан нь сарын дараа алга', async () => {
+  const admin = await h.adminRow('staff');
+  const { w, call } = await person();
+  const [own, ask, free] = await db.Title.bulkCreate(['Ц1', 'Ц2', 'Ц3'].map((name, i) => ({ name, order: 50 + i, level: 'uls' })));
+  await db.WrestlerTitle.create({ wrestlerId: w.id, titleId: own.id, year: 2020, naadam: '' });
+  const send = (t) => call('POST', 'title-requests', { titleId: t.id, year: 2024, naadam: 'Улсын наадам' }, { buffer: h.JPG });
+  const first = (await send(ask)).body;
+  const states = async () => (await call('GET', 'titles')).body.filter((t) => t.name.startsWith('Ц')).map((t) => t.state);
+  assert.deepEqual(await states(), ['owned', 'pending', null]);
+  const shown = async () => (await call('GET', 'record')).body.requests.map((r) => [r.title.name, r.status, r.reason]);
+  assert.deepEqual(await shown(), [['Ц2', 'pending', '']]);
+  await decide('titles', first.id, { approve: false, reason: 'Зураг бүдэг', admin });
+  assert.deepEqual([await states(), await shown()], [['owned', null, null], [['Ц2', 'rejected', 'Зураг бүдэг']]]);
+  await decide('titles', (await send(free)).body.id, { approve: true, admin });
+  assert.deepEqual(await shown(), [['Ц2', 'rejected', 'Зураг бүдэг']]);
+  const record = (await call('GET', 'record')).body;
+  assert.equal(record.currentYear, Number(h.today().slice(0, 4)));
+  assert.deepEqual(record.titles.map((t) => t.title.name), ['Ц3', 'Ц1']);
+  await send(ask);
+  assert.deepEqual(await shown(), [['Ц2', 'pending', '']]);
+  await decide('titles', (await db.TitleRequest.findOne({ where: { status: 'pending', wrestlerId: w.id } })).id, { approve: false, reason: 'x', admin });
+  h.at(new Date(Date.now() + 31 * 24 * 3600e3).toISOString());
+  assert.deepEqual(await shown(), []);
+});
