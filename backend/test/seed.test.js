@@ -4,6 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const h = require('./helpers');
 const seed = require('../src/seed');
+const migrate = require('../src/migrate');
 const { configError } = require('../src/config/env');
 
 const DAY = '2026-12-28T04:00:00Z';
@@ -140,6 +141,40 @@ test('бөхийн нүүр: match_day → won → match_day, админы дү�
   assert.equal((await win(home.match.id, home.match.opponent.id)).status, 200);
   home = await get('/api/app/bukh/home', token);
   assert.deepEqual([home.state, home.beatenToday.length], ['out', 4]);
+});
+
+test('Арслангийн дараагийн цол Аварга, Аваргын дараа цол байхгүй', async () => {
+  const token = await login('88110000');
+  const w = await h.db.Wrestler.findOne({ where: { name: 'Ж.Хасбаатар' } });
+  const live = await h.db.Tournament.findOne({ where: { status: 'live' } });
+  const title = async (name) => (await h.db.Title.findOne({ where: { name } })).id;
+  const old = w.titleId;
+  await live.update({ status: 'finished' });
+  await w.update({ titleId: await title('Улсын арслан') });
+  const next = (await get('/api/app/bukh/home', token)).nextTitle;
+  assert.deepEqual([next.name, next.level, next.requirement], ['Улсын аварга', 'uls', 'Улсын наадамд хоёр дахь удаагаа түрүүлнэ']);
+  await w.update({ titleId: await title('Улсын аварга') });
+  assert.equal((await get('/api/app/bukh/home', token)).nextTitle, null);
+  await w.update({ titleId: old });
+  await live.update({ status: 'live' });
+});
+
+test('migrate: хуучин санд Улсын аварга нэг л удаа нэмэгдэнэ, хоосон санд нэмэхгүй', async () => {
+  const { Title } = h.db;
+  const plainTitles = async () => (await Title.findAll({ order: [['order', 'ASC']] })).map((t) => [t.name, t.level, t.order, t.requirement]);
+  const seeded = await plainTitles();
+  assert.deepEqual(seeded.at(-1), ['Улсын аварга', 'uls', 120, 'Улсын наадамд хоёр дахь удаагаа түрүүлнэ']);
+  await migrate();
+  assert.deepEqual(await plainTitles(), seeded);
+  await Title.destroy({ where: { name: 'Улсын аварга' } });
+  await migrate();
+  await migrate();
+  assert.deepEqual(await plainTitles(), seeded);
+  // Ажилтны засварыг дарахгүй
+  await Title.update({ requirement: 'Засварласан' }, { where: { name: 'Улсын аварга' } });
+  await migrate();
+  assert.equal((await plainTitles()).at(-1)[3], 'Засварласан');
+  await Title.update({ requirement: seeded.at(-1)[3] }, { where: { name: 'Улсын аварга' } });
 });
 
 test('дахин ажиллуулахад юу ч нэмэхгүй; огноо ирээдүйд гарахгүй', async () => {

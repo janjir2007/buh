@@ -6,6 +6,7 @@ module.exports = {
     ['aimag', 'Аймгийн начин'], ['aimag', 'Аймгийн харцага'], ['aimag', 'Аймгийн заан'], ['aimag', 'Аймгийн арслан'],
     ['uls', 'Улсын начин', 5], ['uls', 'Улсын харцага', 6], ['uls', 'Улсын заан', 7], ['uls', 'Улсын гарьд', 8],
     ['uls', 'Улсын арслан', null, 'Улсын наадамд түрүүлнэ'],
+    ['uls', 'Улсын аварга', null, 'Улсын наадамд хоёр дахь удаагаа түрүүлнэ'],
   ].map(([level, name, naadamRounds = null, requirement], i) => ({
     level, name, order: (i + 1) * 10, naadamRounds, requirement: requirement ?? (naadamRounds ? `Улсын наадамд ${naadamRounds} давна` : ''),
   })),
