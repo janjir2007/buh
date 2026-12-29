@@ -14,6 +14,7 @@
     "db:create": "node src/createDb.js",
     "migrate": "node src/migrate.js",
     "seed": "node src/seed.js",
+    "import:devjee": "node src/importDevjee.js",
     "create-admin": "node src/createAdmin.js",
     "test": "node --test \"test/*.test.js\""
   },
