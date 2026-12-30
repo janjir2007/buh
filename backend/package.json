@@ -16,6 +16,7 @@
     "seed": "node src/seed.js",
     "import:devjee": "node src/importDevjee.js",
     "create-admin": "node src/createAdmin.js",
+    "demo-accounts": "node src/demoAccounts.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
