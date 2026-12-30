@@ -3,6 +3,7 @@
 // Дараа нь: node tool/screenshots.cjs [home matches …] (өгөхгүй бол бүгд). Playwright-ийг ../admin-аас авна; buh санд хүрэхгүй.
 const path = require("path");
 const { run } = require("./shots.cjs");
+const altan = require("./altan.cjs");
 
 const PARTS = {
   home: [10, async ({ admin, home, open, tap, link, top, shot, each, wait, offline, block, hang, unblock, playAll, quiet, compare }) => {
@@ -674,6 +675,8 @@ const PARTS = {
     if ((await open()).title.name !== "Улсын начин") throw new Error("Зөвшөөрсөн цол нийтлэгдсэнгүй");
     await shot("127-record-approved", { rest: true });
   }, { staff: true }],
+
+  altan: [19, altan], // зохиомол багуудаар: altan.cjs
 };
 
 (async () => {
