@@ -102,3 +102,69 @@ export type PointRule = {
   pointsByRoundsWon: Record<string, number>;
   totalByRoundsWon: Record<string, number>;
 };
+
+// ---- Алтан цом ----
+export type Season = {
+  id: number;
+  name: string;
+  status: "draft" | "live" | "finished";
+  rounds: number;
+  lineupSize: number;
+  squadSize: number;
+  playoffTeams: number;
+  totalBouts: number;
+  winningScore: number;
+};
+export type Team = { id: number; name: string; shortName: string; letters: string; color: string; logo: string | null };
+export type Standing = { team: Team; rank: number; played: number; wins: number; losses: number; boutsWon: number; playoff: boolean };
+export type SeasonDetail = Season & { table: Standing[] };
+
+export type Company = { name: string; since: number | null };
+export type Coach = { id: number; name: string; title: string; honored: boolean; photo: string | null };
+export type Member = Card & { captain: boolean };
+export type SeasonTeam = { id: number; team: Team & { subtitle: string; about: string; companies: Company[] }; coaches: Coach[]; members: Member[] };
+
+export type Stage = "league" | "semifinal" | "third" | "final";
+export type MeetingStatus = "scheduled" | "live" | "done" | "cancelled";
+export type Meeting = {
+  id: number;
+  stage: Stage;
+  round: number | null;
+  status: MeetingStatus;
+  date: string;
+  time: string;
+  location: string;
+  home: Team;
+  away: Team;
+  homeId: number;
+  awayId: number;
+  homeScore: number;
+  awayScore: number;
+  winnerTeamId: number | null;
+  resultOnly: boolean;
+  resultNo: number | null;
+  undoNo: number;
+  hasLineup: boolean;
+};
+export type Bout = {
+  id: number;
+  round: number;
+  position: number;
+  status: Match["status"];
+  home: Card;
+  away: Card;
+  winnerId: number | null;
+  undoNo: number;
+};
+export type MeetingDetail = Meeting & {
+  season: Season;
+  boutRound: number | null;
+  substituteRound: number | null;
+  allDone: boolean;
+  canUndo: boolean;
+  lastResult: Bout | null;
+  bouts: Bout[];
+  homeSquad: Member[];
+  awaySquad: Member[];
+};
+export type BoutCheck = { bout: Bout; meetingStatus: MeetingStatus; resultBy: string | null };

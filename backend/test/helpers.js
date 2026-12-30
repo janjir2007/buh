@@ -102,3 +102,22 @@ module.exports = {
   setup, teardown, api, at, realTime, db, demo, today, addDays, nextIp, nextPhone,
   begin, pointRule, wrestler, wrestlers, tournament, adminRow, JPG, base: () => base,
 };
+
+// ---- Алтан цом. Бүх нэр зохиомол. ----
+const teams = require('../src/services/altanTeams');
+
+// count багтай улирал: баг бүр members бөхтэй, эхнийх нь ахлагч
+async function season({ count = 2, members = 8, start = true, ...fields } = {}) {
+  const s = await teams.createSeason({ name: `Улирал ${++seq}`, rounds: 7, ...fields });
+  const entries = [];
+  for (let i = 0; i < count; i++) {
+    const entry = await teams.addTeam(s.id, { name: `Баг ${++seq}`, letters: 'ББ', color: '#112233' });
+    const list = await wrestlers(members);
+    if (members) await teams.setMembers(entry.id, { wrestlerIds: list.map((w) => w.id), captainId: list[0].id });
+    entries.push({ id: entry.id, teamId: entry.teamId, ids: list.map((w) => w.id) });
+  }
+  if (start) await teams.startSeason(s.id);
+  return { s: await s.reload(), entries };
+}
+
+Object.assign(module.exports, { season });

@@ -23,6 +23,7 @@ router.use('/tournaments', require('./tournaments'));
 router.use('/matches', require('./matches'));
 router.use('/requests', require('./requests'));
 router.use('/wrestlers', require('./wrestlers'));
+router.use('/altan', require('./altan'));
 router.use('/point-rules', require('./pointRules'));
 router.use('/admins', requireOwner, require('./admins'));
 router.use('/audit', requireOwner, require('./audit'));

@@ -1,6 +1,6 @@
 "use client";
 
-import { CirclePlay, KeyRound, LogOut, Plus, Settings, Trophy, User, Users } from "lucide-react";
+import { CirclePlay, KeyRound, LogOut, Medal, Plus, Settings, Trophy, User, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/requests", label: "Хүсэлтүүд", Icon: User, count: true },
   { href: "/tournaments/new", label: "Шинэ тэмцээн", Icon: Plus },
   { href: "/tournaments", label: "Тэмцээнүүд", Icon: Trophy },
+  { href: "/altan", label: "Алтан цом", Icon: Medal },
   { href: "/wrestlers", label: "Бөхчүүд", Icon: Users },
   { href: "/settings", label: "Тохиргоо", Icon: Settings, owner: true },
 ];
@@ -60,12 +61,15 @@ export function FullScreen({ children }: { children: React.ReactNode }) {
 // Дүн оруулах хуудаснаас гарсан ч илгээгдээгүй дүнг мартахгүй
 function UnsentNotice() {
   const pathname = usePathname();
-  const count = useUnsent().length;
-  if (!count || pathname === "/results") return null;
-  return (
-    <Link href="/results" className="unsent-link" role="alert">
-      Илгээгдээгүй дүн байна ({count}). Дарж шалгана уу.
-    </Link>
+  const counts = { "/results": useUnsent("match").length, "/altan": useUnsent("bout").length };
+  return Object.entries(counts).map(
+    ([href, count]) =>
+      count > 0 &&
+      pathname !== href && (
+        <Link key={href} href={href} className="unsent-link" role="alert">
+          {href === "/altan" ? "Алтан цомын илгээгдээгүй" : "Илгээгдээгүй"} дүн байна ({count}). Дарж шалгана уу.
+        </Link>
+      ),
   );
 }
 

@@ -5,11 +5,13 @@ const accounts = require('./accounts');
 const wrestlers = require('./wrestlers');
 const tournaments = require('./tournaments');
 const requests = require('./requests');
+const altan = require('./altan');
 
 const { SocialAccount, Follow, TournamentReminder, NotificationSetting, Notification, AuditLog } = accounts;
 const { Title, Wrestler, WrestlerTitle, NaadamResult, SeasonRecord } = wrestlers;
 const { PointRule, Tournament, Match, PointEntry } = tournaments;
 const { Entry, RoleRequest, TitleRequest, ProfileChange } = requests;
+const { Season, Team, TeamEntry, TeamMember, TeamCoach, Meeting, TeamBout } = altan;
 
 function link(Child, Parent, as, name, { onDelete = 'RESTRICT', required = true, many } = {}) {
   const options = { foreignKey: { name, allowNull: !required }, onDelete, onUpdate: 'CASCADE' };
@@ -53,4 +55,19 @@ link(ProfileChange, Wrestler, 'wrestler', 'wrestlerId', cascade);
 for (const Model of [Entry, RoleRequest, TitleRequest, ProfileChange]) link(Model, Admin, 'decidedBy', 'decidedById', optional);
 link(AuditLog, Admin, 'admin', 'adminId', optional);
 
-module.exports = { sequelize, User, Admin, ...accounts, ...wrestlers, ...tournaments, ...requests };
+// Алтан цом. Барилдсан бөх, багийг устгахгүй; улирлыг зөвхөн services/altan.js-ийн removeSeason устгана.
+link(TeamEntry, Season, 'season', 'seasonId', { many: 'entries' });
+link(TeamEntry, Team, 'team', 'teamId', { many: 'entries' });
+link(TeamMember, Season, 'season', 'seasonId');
+link(TeamMember, TeamEntry, 'entry', 'teamEntryId', { ...cascade, many: 'members' });
+link(TeamMember, Wrestler, 'wrestler', 'wrestlerId');
+link(TeamCoach, TeamEntry, 'entry', 'teamEntryId', { ...cascade, many: 'coaches' });
+link(Meeting, Season, 'season', 'seasonId', { many: 'meetings' });
+link(Meeting, TeamEntry, 'home', 'homeId');
+link(Meeting, TeamEntry, 'away', 'awayId');
+link(TeamBout, Meeting, 'meeting', 'meetingId', { ...cascade, many: 'bouts' });
+link(TeamBout, Wrestler, 'home', 'homeId');
+link(TeamBout, Wrestler, 'away', 'awayId');
+link(TeamBout, Wrestler, 'winner', 'winnerId', { required: false });
+
+module.exports = { sequelize, User, Admin, ...accounts, ...wrestlers, ...tournaments, ...requests, ...altan };

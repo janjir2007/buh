@@ -1,5 +1,5 @@
 import { API_URL } from "./api";
-import type { Level, Status } from "./types";
+import type { Bout, Level, Match, Meeting, MeetingStatus, Season, Stage, Status } from "./types";
 
 // "2027-03-13" → "2027 оны 3-р сарын 13". Calendar dates are never converted through a timezone.
 export function longDate(value: string | null | undefined) {
@@ -29,3 +29,35 @@ export const statusOf = (t: { status: Status; registration: string }) =>
 export const LEVEL: Record<Level, string> = { uls: "Улсын цолтой", aimag: "Аймгийн цолтой", sum: "Сумын цолтой" };
 export const FIELD: Record<string, string> = { weight: "Жин", height: "Өндөр", aimag: "Аймаг", sum: "Сум", club: "Дэвжээ", phone: "Утас" };
 export const UNIT: Record<string, string> = { weight: " кг", height: " см" };
+
+// ---- Алтан цом ----
+type Look = { label: string; tone: "gray" | "red" | "gold" | "blue" };
+export const SEASON_STATUS: Record<Season["status"], Look> = {
+  draft: { label: "Ноорог", tone: "gray" },
+  live: { label: "Явагдаж байна", tone: "red" },
+  finished: { label: "Дууссан", tone: "blue" },
+};
+export const MEETING_STATUS: Record<MeetingStatus, Look> = {
+  scheduled: { label: "Товлосон", tone: "gold" },
+  live: { label: "Одоо", tone: "red" },
+  done: { label: "Дууссан", tone: "blue" },
+  cancelled: { label: "Цуцалсан", tone: "gray" },
+};
+export const STAGE: Record<Stage, string> = { league: "Тойрог", semifinal: "Хагас шигшээ", third: "3-р байр", final: "Финал" };
+export const stageOf = (m: { stage: Stage; round: number | null }) => (m.stage === "league" ? `${m.round}-р тойрог` : STAGE[m.stage]);
+export const versus = (m: Pick<Meeting, "home" | "away">) => `${m.home.shortName} – ${m.away.shortName}`;
+
+// A bout in the shape of a match: home is red, away is blue
+export const boutMatch = (b: Bout): Match => ({
+  id: b.id,
+  round: b.round,
+  position: b.position,
+  status: b.status,
+  bye: false,
+  red: b.home,
+  blue: b.away,
+  winnerId: b.winnerId,
+  redReadyAt: null,
+  blueReadyAt: null,
+  undoNo: b.undoNo,
+});

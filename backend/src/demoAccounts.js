@@ -4,7 +4,7 @@
 require('./config/env');
 const { Op } = require('sequelize');
 const {
-  sequelize, Entry, Follow, Match, NaadamResult, PointEntry, ProfileChange, RoleRequest, SeasonRecord, SmsCode, Title,
+  sequelize, Entry, Follow, Match, NaadamResult, PointEntry, ProfileChange, RoleRequest, SeasonRecord, SmsCode, TeamBout, TeamMember, Title,
   TitleRequest, User, Wrestler, WrestlerTitle,
 } = require('./models');
 const { checkPassword } = require('./services/auth');
@@ -122,7 +122,9 @@ async function remove() {
     if (w) {
       const { id } = w;
       kept = await Match.count({ where: { [Op.or]: [{ redId: id }, { blueId: id }] }, transaction }) > 0
-        || await PointEntry.count({ where: { wrestlerId: id }, transaction }) > 0;
+        || await PointEntry.count({ where: { wrestlerId: id }, transaction }) > 0
+        || await TeamMember.count({ where: { wrestlerId: id }, transaction }) > 0
+        || await TeamBout.count({ where: { [Op.or]: [{ homeId: id }, { awayId: id }] }, transaction }) > 0;
       if (kept) {
         // Утасны дугаар үлдэхгүй (DELETE /me-тэй ижил)
         await ProfileChange.destroy({ where: { wrestlerId: id, field: 'phone' }, transaction });

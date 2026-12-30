@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import path from "node:path";
-import { call, dialog, expectNoSideScroll, get, loginAs, makeTournament, matchesOf, playRound, result, row, search, win } from "./helpers";
+import { call, day, dialog, expectNoSideScroll, get, loginAs, makeMeeting, makeSeason, makeTournament, matchesOf, playBouts, playRound, result, row, search, win } from "./helpers";
 
 // npm run screenshots → admin/screenshots/<width>-<name>.png (git-ignored)
 const SIZES = [
@@ -125,4 +125,47 @@ test("screenshots", async ({ page, context }) => {
     await search(page).scrollIntoViewIfNeeded();
     await view("52-results-64-search");
   }
+});
+
+// Every team and wrestler here is made up
+test("screenshots: Алтан цом", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const made = await makeSeason(4);
+  const old = await makeMeeting({ live: false, date: day(-9), made });
+  await call("POST", `/altan/meetings/${old.id}/score`, { homeScore: 17, awayScore: 8, seenNo: null });
+  const next = await makeMeeting({ live: false, date: day(9), round: 3, made });
+  const live = await makeMeeting({ round: 2, made });
+  await playBouts(live.id, 11);
+  await loginAs(page, "/altan");
+  await page.locator(".arena").waitFor();
+  await shoot(page, "50-altan-results");
+  await page.getByRole("button", { name: "Бөх солих" }).click();
+  await shoot(page, "51-altan-substitute");
+  await page.goto(`/altan?tab=results&m=${next.id}`);
+  for (const w of [...made.teams[0].members.slice(0, 5), ...made.teams[1].members.slice(2, 5)]) await page.getByRole("button", { name: w.name }).click();
+  await shoot(page, "52-altan-lineup");
+  await page.goto("/altan?tab=meetings");
+  await page.locator(".standings td").first().waitFor();
+  await shoot(page, "53-altan-meetings");
+  await page.getByRole("button", { name: "Уулзалт нэмэх" }).click();
+  await shoot(page, "54-altan-meeting-new");
+  await page.goto("/altan?tab=teams");
+  await page.locator(".list li").first().waitFor();
+  await shoot(page, "55-altan-teams");
+  await page.goto(`/altan?tab=teams&team=${made.teams[0].id}`);
+  await page.getByLabel("Богино нэр").waitFor();
+  await shoot(page, "56-altan-team");
+  await page.goto("/altan?tab=season");
+  await page.locator(".facts").waitFor();
+  await shoot(page, "57-altan-season");
+  await page.goto(`/altan?tab=results&m=${live.id}`);
+  await page.locator(".arena").waitFor();
+  await context.setOffline(true);
+  await page.locator(".win").first().click();
+  await page.locator(".unsent").waitFor();
+  await shoot(page, "58-altan-unsent");
+  await context.setOffline(false);
+  await playBouts(live.id, 25, "away");
+  await expect(page.getByText("Бүх барилдаан дууслаа")).toBeVisible({ timeout: 10_000 });
+  await shoot(page, "59-altan-all-done");
 });

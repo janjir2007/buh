@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import type { Match, Progress } from "../src/lib/types";
+import type { Match, Meeting, MeetingDetail, Progress, Season, SeasonTeam } from "../src/lib/types";
 
 export const API = process.env.E2E_API!;
 export const OWNER = { username: "e2e-owner", password: () => process.env.E2E_OWNER_PASSWORD! };
@@ -84,3 +84,44 @@ export const win = (page: Page, name: string) => page.getByRole("button", { name
 export const search = (page: Page) => page.getByRole("searchbox", { name: "Бөхийн нэрээр хайх" });
 export const row = (page: Page, name: string) => page.locator(".rows").getByRole("button", { name });
 export const dialog = (page: Page) => page.getByRole("dialog");
+
+// ---- Алтан цом. Every name is made up. ----
+// Only one season can be live: close the one an earlier test left behind
+export async function closeSeason() {
+  const live = (await call<Season[]>("GET", "/altan/seasons")).find((s) => s.status === "live");
+  if (!live) return;
+  for (const m of await call<Meeting[]>("GET", `/altan/seasons/${live.id}/meetings`)) if (["scheduled", "live"].includes(m.status)) await call("POST", `/altan/meetings/${m.id}/cancel`);
+  await call("POST", `/altan/seasons/${live.id}/finish`);
+}
+
+export async function makeSeason(count = 2, { start = true } = {}) {
+  await closeSeason();
+  const tag = uid();
+  const season = await call<Season>("POST", "/altan/seasons", { name: `Улирал ${tag}`, rounds: 7 });
+  const teams: SeasonTeam[] = [];
+  const colors = ["#0e5a75", "#7a1f3d", "#1b6547", "#80520f"];
+  for (let i = 0; i < count; i++) {
+    const entry = await call<SeasonTeam>("POST", `/altan/seasons/${season.id}/teams`, { name: `Багийн урт нэр ${i + 1} ${tag}`, shortName: `Баг${i + 1} ${tag}`, letters: "АБВГ".slice(i, i + 1) + "Б", color: colors[i % 4] });
+    const people = await makeWrestlers(8, `Т${i + 1}.Бөх`);
+    teams.push(await call<SeasonTeam>("PUT", `/altan/entries/${entry.id}/members`, { wrestlerIds: people.map((w) => w.id), captainId: people[0].id }));
+  }
+  if (start) await call("POST", `/altan/seasons/${season.id}/start`);
+  return { season, teams };
+}
+
+export const meeting = (id: number) => call<MeetingDetail>("GET", `/altan/meetings/${id}`);
+export async function makeMeeting({ live = true, date = day(0), round = 1, made }: { live?: boolean; date?: string; round?: number; made?: Awaited<ReturnType<typeof makeSeason>> } = {}) {
+  const { season, teams } = made ?? (await makeSeason());
+  const [home, away] = teams;
+  const m = await call<MeetingDetail>("POST", `/altan/seasons/${season.id}/meetings`, { stage: "league", round, homeId: home.id, awayId: away.id, date, time: "00:00", location: "Танхим" });
+  if (live) {
+    const five = (t: SeasonTeam) => t.members.slice(0, 5).map((w) => w.id);
+    await call("PUT", `/altan/meetings/${m.id}/lineup`, { home: five(home), away: five(away) });
+    await call("POST", `/altan/meetings/${m.id}/start`);
+  }
+  return { season, home, away, id: m.id };
+}
+// The first n open bouts, through the API. The home side wins unless told otherwise.
+export async function playBouts(id: number, n: number, side: "home" | "away" = "home") {
+  for (const b of (await meeting(id)).bouts.filter((x) => x.status !== "done").slice(0, n)) await call("POST", `/altan/bouts/${b.id}/result`, { winnerId: b[side].id });
+}
