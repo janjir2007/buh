@@ -52,7 +52,7 @@ export function UnsentPanel({ item, onDone }: { item: Unsent; onDone: () => Prom
         // Changed while the question was on the screen? checkUnsent then stores what happened.
         if ((await checkUnsent(item)) !== "ready") return onDone();
         await postResult(item);
-        dropUnsent(item.matchId);
+        dropUnsent(item);
         toast(`Дүн орлоо: ${winnerName(item)} ялсан.`);
       } catch (e) {
         if (e instanceof ApiError && e.unknown) setReady(false);
@@ -74,7 +74,7 @@ export function UnsentPanel({ item, onDone }: { item: Unsent; onDone: () => Prom
         </div>
         <p>{item.outcome}</p>
         <div className="row-actions">
-          <button type="button" className="btn" onClick={() => dropUnsent(item.matchId)}>
+          <button type="button" className="btn" onClick={() => dropUnsent(item)}>
             Ойлголоо
           </button>
         </div>
@@ -96,7 +96,7 @@ export function UnsentPanel({ item, onDone }: { item: Unsent; onDone: () => Prom
         <button type="button" className="btn gold" onClick={resend} disabled={!ready || busy}>
           Дахин илгээх
         </button>
-        <button type="button" className="btn soft" onClick={() => dropUnsent(item.matchId)} disabled={busy}>
+        <button type="button" className="btn soft" onClick={() => dropUnsent(item)} disabled={busy}>
           Устгах
         </button>
       </div>
