@@ -507,7 +507,8 @@ class PagedList<T> extends StatelessWidget {
 class DemoNote extends StatelessWidget {
   final double top;
   final Color color;
-  const DemoNote({super.key, this.top = 10, this.color = C.mute});
+  final TextAlign align;
+  const DemoNote({super.key, this.top = 10, this.color = C.mute, this.align = TextAlign.start});
 
   @override
   Widget build(BuildContext context) => showDemoNote
@@ -515,7 +516,7 @@ class DemoNote extends StatelessWidget {
           padding: EdgeInsets.only(top: top),
           child: Text(
             'Жишиг мэдээлэл, зургийг AI-аар үүсгэв',
-            textAlign: TextAlign.center,
+            textAlign: align,
             style: ts(14, color: color),
           ),
         )

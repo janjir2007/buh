@@ -187,6 +187,10 @@ void main() {
           final r = tester.getRect(tabItem(x));
           expect(bar.contains(r.topLeft) && bar.contains(r.bottomRight), isTrue, reason: x);
         }
+        for (var i = 1; i < labels.length; i++) {
+          final gap = tester.getRect(tabItem(labels[i])).left - tester.getRect(tabItem(labels[i - 1])).right;
+          expect(gap, greaterThanOrEqualTo(4.9), reason: '${labels[i - 1]} | ${labels[i]}');
+        }
       }
       expect(tester.takeException(), isNull);
       await stop(tester);

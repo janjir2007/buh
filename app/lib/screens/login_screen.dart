@@ -346,8 +346,8 @@ class _Scene extends StatelessWidget {
                 child: Image.asset(
                   'assets/images/steppe.jpg',
                   fit: BoxFit.cover,
-                  // Намхан дэлгэцэд гарчиг гэрийг халхлахгүй: зургийн дээд хэсгийг илүү харуулна
-                  alignment: MediaQuery.sizeOf(context).height < 720 ? const Alignment(0, 0.1) : Alignment.bottomCenter,
+                  // Намхан дэлгэцэд цагаан гарчиг цагаан үүлэн дээр биш, хөх тэнгэрт гарна
+                  alignment: MediaQuery.sizeOf(context).height < 720 ? const Alignment(0, -0.5) : Alignment.bottomCenter,
                   excludeFromSemantics: true,
                 ),
               ),
