@@ -71,7 +71,8 @@ async function run(slot, scenario, { staff = false } = {}) {
     const errors = [];
     const pages = await Promise.all(SIZES.map(async ([width, height]) => {
       // Утасны цагийн бүс буруу байсан ч зөв харагдах ёстой
-      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: "mn-MN", timezoneId: "America/New_York" });
+      // Хөдөлгөөнгүй: зураг бүр эцсийн байдлаараа, давтахад ижил
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, reducedMotion: "reduce", locale: "mn-MN", timezoneId: "America/New_York" });
       const page = await context.newPage();
       page.setDefaultTimeout(15_000);
       page.on("request", (r) => /^(http:\/\/localhost|data:|blob:)/.test(r.url()) || outside.add(r.url()));
