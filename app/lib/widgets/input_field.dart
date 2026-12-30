@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'ui.dart';
 
 /// Бичих талбар: нэр нь дээр, алдаа нь доор

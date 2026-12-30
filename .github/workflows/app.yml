@@ -88,6 +88,8 @@ jobs:
           note "apk" "$(tail -n 5 apk.txt)"
           failed="$(grep -E ' \[E\]$' test.txt | head -n 40 || true)"
           [ -z "$failed" ] || note "Унасан тест" "$failed"
+          why="$(grep -E -A 14 'EXCEPTION CAUGHT|\[E\]$' test.txt | grep -vE '^(#|--|$|When the exception)' | cut -c1-220 | head -n 150 || true)"
+          [ -z "$why" ] || note "Шалтгаан" "$why"
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}

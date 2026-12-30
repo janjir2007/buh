@@ -346,7 +346,7 @@ class _NaadamRow extends StatelessWidget {
                         if (i > 0) const SizedBox(width: 3),
                         Expanded(
                           child: Grow(
-                            delay: 90 * min(row, 8) + 45 * min(i, 12),
+                            delay: 90 * min<int>(row, 8) + 45 * min<int>(i, 12),
                             child: Container(
                               height: 14,
                               decoration: BoxDecoration(color: i < n.rounds ? C.blue : C.track, borderRadius: BorderRadius.circular(4)),
