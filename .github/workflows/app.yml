@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 40
     defaults:
       run:
+        shell: bash # pipefail: `| tee` унасан шалгалтыг нуухгүй
         working-directory: app
     steps:
       - uses: actions/checkout@v7
