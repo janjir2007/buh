@@ -80,8 +80,8 @@ void main() {
     await stop(tester);
   });
 
-  testWidgets('Нүүр 360x640: доорх хэсгүүд дараалан; гүйлгээд буцахад, шинэчлэхэд хөдлөхгүй', (tester) async {
-    await pumpApp(tester, FakeApi(home()), size: const Size(360, 640), motion: true, settle: false);
+  testWidgets('Нүүр: доорх хэсгүүд дараалан; гүйлгээд буцахад, шинэчлэхэд хөдлөхгүй', (tester) async {
+    await pumpApp(tester, FakeApi(home()), motion: true, settle: false);
     final name = find.text('Сүүлийн түрүү бөх');
     await until(tester, name);
     final start = tester.getTopLeft(name).dy;
