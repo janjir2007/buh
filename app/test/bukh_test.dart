@@ -147,7 +147,7 @@ void main() {
       }
       await tap(tester, 'Өрсөлдөгчөө судлах');
       expect(find.byType(WrestlerScreen), findsOneWidget);
-      expect(find.text('Чансаа'), findsNothing, reason: 'доод цэс нь бөхийнх хэвээр');
+      expect(find.text('Барилдаан'), findsNothing, reason: 'доод цэс нь бөхийнх хэвээр');
       await tester.tap(find.text('Нүүр'));
       await tester.pumpAndSettle();
       expect(find.byType(WrestlerScreen), findsNothing);
@@ -612,7 +612,7 @@ void main() {
       await later(tester, 300);
       expect(b.api.count('GET /me'), 1);
       expect(b.api.count('GET /bukh/home'), 0);
-      await tester.tap(find.bySemanticsLabel('Миний хуудас'));
+      await tester.tap(meTab);
       await tester.pumpAndSettle();
       expect(find.text('Бөхийн хэсэг рүү', skipOffstage: false), findsNothing);
       await stop(tester);
@@ -629,7 +629,7 @@ void main() {
       );
       final state = await pumpApp(tester, b.api);
       expect(fan, findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Нэвтрэх'));
+      await tester.tap(meTab);
       await tester.pumpAndSettle();
       await tester.enterText(field('Утасны дугаар'), '88110000');
       await tester.enterText(field('Нууц үг'), 'password-1');
@@ -645,13 +645,13 @@ void main() {
       await tap(tester, 'Үзэгчийн хэсэг рүү');
       expect(section, findsNothing);
       expect(state.tab, AppState.homeTab);
-      await tester.tap(find.bySemanticsLabel('Миний хуудас'));
+      await tester.tap(meTab);
       await tester.pumpAndSettle();
       await tap(tester, 'Бөхийн хэсэг рүү');
       expect(section, findsOneWidget);
       state.leaveBukh();
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Миний хуудас'));
+      await tester.tap(meTab);
       await tester.pumpAndSettle();
       await tap(tester, 'Гарах');
       expect(fan, findsOneWidget);

@@ -8,6 +8,7 @@ import '../../models.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/input_field.dart';
+import '../../widgets/nav_bar.dart';
 import '../../widgets/photo_field.dart';
 import '../../widgets/select_field.dart';
 import '../../widgets/ui.dart';
@@ -114,6 +115,7 @@ class _TitleScreenState extends State<TitleScreen> {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: lightIcons,
     child: Scaffold(
+      bottomNavigationBar: const AppNav(active: false),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

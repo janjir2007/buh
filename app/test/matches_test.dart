@@ -334,6 +334,9 @@ void main() {
     expect(find.text('Одоо барилдаж байна'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Буцах'));
     await tester.pumpAndSettle();
+    await seek(tester, 'Бүх дүн');
+    await tester.ensureVisible(find.text('Бүх дүн'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Бүх дүн'));
     await tester.pumpAndSettle();
     expect(find.text('4-р даваа'), findsOneWidget);

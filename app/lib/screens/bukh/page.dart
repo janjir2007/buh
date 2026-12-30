@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../poller.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 
 /// Бөхийн хэсгийн улаан толгой
@@ -57,15 +58,17 @@ class BukhPage<T> extends StatelessWidget {
             if (data != null) {
               return RefreshIndicator(
                 onRefresh: page.refresh,
-                child: ListView(
-                  padding: const EdgeInsets.all(20),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    StaleLine(page.error),
-                    ...builder(data),
-                    ?always,
-                    const Align(alignment: Alignment.centerLeft, child: DemoNote(top: 14)),
-                  ],
+                child: Stage(
+                  child: ListView(
+                    padding: const EdgeInsets.all(20),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      StaleLine(page.error),
+                      ...rising(builder(data)),
+                      ?always,
+                      const Align(alignment: Alignment.centerLeft, child: DemoNote(top: 14)),
+                    ],
+                  ),
                 ),
               );
             }

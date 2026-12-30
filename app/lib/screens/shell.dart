@@ -5,11 +5,12 @@ import '../models.dart';
 import '../poller.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../widgets/icons.dart';
 import '../widgets/nav_bar.dart';
 import 'fan/home_screen.dart';
 import 'fan/matches_screen.dart';
-import 'fan/ranking_screen.dart';
-import 'fan/wrestlers_screen.dart';
+import 'fan/me_screen.dart';
+import 'fan/soon_screen.dart';
 
 /// Нүүр, Барилдааны нийтлэг тойм. Амьд тэмцээн 5 секунд тутам; тэмцээнгүй үед зөвхөн эхэлснийг нь мэдэхэд хангалттай.
 Poller<HomeData> homePoller(AppState state) => Poller<HomeData>(
@@ -47,7 +48,7 @@ class _ShellState extends State<Shell> {
         if (!popped) state.goTab(AppState.homeTab);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: matches || state.tab == AppState.rankingTab ? lightIcons : darkIcons,
+        value: matches || state.tab == AppState.meTab ? lightIcons : darkIcons,
         child: Scaffold(
           body: IndexedStack(
             index: state.tab,
@@ -55,14 +56,16 @@ class _ShellState extends State<Shell> {
               for (final (i, page) in [
                 SafeArea(bottom: false, child: HomeScreen(_home)),
                 MatchesScreen(_home, active: front && matches),
-                SafeArea(bottom: false, child: WrestlersScreen(active: state.tab == AppState.wrestlersTab)),
-                RankingScreen(active: state.tab == AppState.rankingTab),
+                const SoonScreen('Алтан цом', Ic.cup),
+                const SoonScreen('Тасалбар', Ic.ticket),
+                // Хүн бүрд шинээр: өмнөх хүний мэдээлэл үлдэхгүй
+                if (state.loggedIn) MeScreen(key: ValueKey(state.api.token), active: state.tab == AppState.meTab) else const SizedBox.shrink(),
               ].indexed)
                 // Харагдахгүй таб дээр анимаци, барилдааны цаг зогсоно
                 TickerMode(enabled: i == state.tab, child: page),
             ],
           ),
-          bottomNavigationBar: NavBar(tab: state.tab, onTap: state.goTab),
+          bottomNavigationBar: const AppNav(),
         ),
       ),
     );

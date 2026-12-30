@@ -29,7 +29,7 @@ Future<void> tap(WidgetTester tester, String text) async {
 }
 
 Future<void> openLogin(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsLabel('Нэвтрэх'));
+  await tester.tap(meTab);
   await tester.pumpAndSettle();
 }
 

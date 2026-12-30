@@ -19,8 +19,12 @@ class AppState extends ChangeNotifier {
 
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
-  static const homeTab = 0, matchesTab = 1, wrestlersTab = 2, rankingTab = 3;
+  /// Үзэгчийн доод цэсний дараалал. Бөхчүүд, Чансаа нь таб биш, дэд хуудас.
+  static const homeTab = 0, matchesTab = 1, cupTab = 2, ticketsTab = 3, meTab = 4;
   int tab = homeTab;
+
+  /// Бөхийн "Та яллаа!" баярыг харуулсан ялалт: таб солиход дахин цаас унахгүй
+  String? celebrated;
 
   bool get loggedIn => api.hasToken;
   List<Followed> follows = const [];
@@ -244,6 +248,7 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     await api.setToken(null);
     _clearMine();
+    _leaveMe();
     notifyListeners();
   }
 
@@ -257,9 +262,17 @@ class AppState extends ChangeNotifier {
     requestPending = false;
   }
 
+  /// "Би" таб зочинд байхгүй: нээлттэй цонхтой нь хамт хааж, Нүүр рүү
+  void _leaveMe() {
+    if (tab != meTab) return;
+    tab = homeTab;
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+  }
+
   void _onUnauthorized() {
     if (_inBukh) leaveBukh();
     _clearMine();
+    _leaveMe();
     notifyListeners();
     showMessage('Нэвтрэлтийн хугацаа дууссан. Дахин нэвтэрнэ үү.');
   }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'ui.dart';
 
 /// Бичих талбар: нэр нь дээр, алдаа нь доор
@@ -104,7 +105,10 @@ class FieldError extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Semantics(
             liveRegion: true,
-            child: Text(text!, style: ts(15, color: C.error)),
+            child: Shake(
+              text!,
+              child: Text(text!, style: ts(15, color: C.error)),
+            ),
           ),
         );
 }

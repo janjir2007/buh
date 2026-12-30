@@ -10,12 +10,14 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/matches.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
-import 'me_screen.dart';
+import 'ranking_screen.dart';
 import 'wrestler_screen.dart';
+import 'wrestlers_screen.dart';
 
-/// Нүүр. Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
+/// Нүүр (reference/v2). Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
 class HomeScreen extends StatelessWidget {
   final Poller<HomeData> home;
   const HomeScreen(this.home, {super.key});
@@ -29,7 +31,11 @@ class HomeScreen extends StatelessWidget {
         final error = home.error;
         return Column(
           children: [
-            const Padding(padding: EdgeInsets.fromLTRB(20, 10, 20, 0), child: _Header()),
+            // Нүүр ачаалагдаагүй байсан ч Бөхчүүд, Чансаа руу орж болно
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: Column(children: [_Header(), HomeLinks()]),
+            ),
             Expanded(
               child: error == null ? const LoadingView() : ErrorView(error: error, onRetry: home.refresh),
             ),
@@ -38,14 +44,17 @@ class HomeScreen extends StatelessWidget {
       }
       return RefreshIndicator(
         onRefresh: home.refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const _Header(),
-            StaleLine(home.error),
-            if (data.live != null) ..._live(context, data, data.live!) else ..._quiet(context, data),
-          ],
+        child: Stage(
+          key: ValueKey(data.live != null),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              const _Header(),
+              StaleLine(home.error),
+              ...rising(data.live != null ? _live(context, data, data.live!) : _quiet(context, data)),
+            ],
+          ),
         ),
       );
     },
@@ -57,34 +66,15 @@ class HomeScreen extends StatelessWidget {
     return [
       LiveCard(t, followed: state.follows.map((f) => f.wrestler.id).toSet()),
       const SizedBox(height: 14),
-      const _RulesButton(color: C.paleGold),
+      const HomeLinks(),
       if (t.lastResults.isNotEmpty) ...[
         const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
         SectionHead('Сүүлийн дүн', link: 'Бүх дүн', onLink: () => state.goMatches(results: true)),
         for (final m in t.lastResults) Padding(padding: const EdgeInsets.only(top: 10), child: ResultCard(m)),
       ],
       if (mine.isNotEmpty) ...[const SizedBox(height: 18), const SectionHead('Миний дагадаг бөх'), for (final f in mine) _FollowedRow(f)],
-      if (data.upcoming.isNotEmpty) ...[
-        const SizedBox(height: 18),
-        const SectionHead('Удахгүй'),
-        for (final (i, u) in data.upcoming.indexed)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              border: i < data.upcoming.length - 1 ? const Border(bottom: BorderSide(color: C.line)) : null,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(u.name, style: ts(17, weight: w600)),
-                ),
-                const SizedBox(width: 12),
-                Text(shortDate(u.date), style: ts(15, color: C.mute, height: 1.64)),
-              ],
-            ),
-          ),
-      ],
+      const SizedBox(height: 18),
+      const _RulesButton(),
       const DemoNote(),
     ];
   }
@@ -94,6 +84,8 @@ class HomeScreen extends StatelessWidget {
     final champion = data.lastChampion;
     return [
       _NextCard(data.upcoming.firstOrNull),
+      const SizedBox(height: 14),
+      const HomeLinks(),
       if (champion != null) ...[
         const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
         SectionHead('Сүүлийн түрүү бөх', link: 'Бүх дүн', onLink: () => state.goMatches(results: true)),
@@ -122,24 +114,8 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ],
-      if (data.top.isNotEmpty) ...[
-        const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
-        SectionHead(
-          // Шинэ жилийн оноо хараахан байхгүй бол аль жилийнх болохыг хэлнэ
-          data.rankingYear == data.currentYear ? 'Шилдэг 3 бөх' : 'Шилдэг 3 бөх, ${data.rankingYear} он',
-          link: 'Чансаа',
-          onLink: () => state.goTab(AppState.rankingTab),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, r) in data.top.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: _TopWrestler(r))],
-          ],
-        ),
-      ],
       const SizedBox(height: 20),
-      const _RulesButton(color: C.paleBlue),
+      const _RulesButton(),
       const DemoNote(top: 14),
     ];
   }
@@ -149,45 +125,73 @@ class _Header extends StatelessWidget {
   const _Header();
 
   @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 48),
+    margin: const EdgeInsets.only(bottom: 8),
+    alignment: Alignment.centerLeft,
+    child: Semantics(
+      header: true,
+      child: Text('Монгол бөх', style: ts(26, weight: w800, height: 1.15, em: -0.02)),
+    ),
+  );
+}
+
+/// Бөхчүүд, Чансаа руу орох хоёр товч
+class HomeLinks extends StatelessWidget {
+  const HomeLinks({super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: _HomeLink(Ic.hat, 'Бөхчүүд', () => unawaited(WrestlersScreen.open(context)))),
+      const SizedBox(width: 10),
+      Expanded(child: _HomeLink(Ic.stand, 'Чансаа', () => unawaited(RankingScreen.open(context)))),
+    ],
+  );
+}
+
+class _HomeLink extends StatelessWidget {
+  final Ic icon;
+  final String label;
+  final VoidCallback onTap;
+  const _HomeLink(this.icon, this.label, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    frame: BoxDecoration(
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [
+        BoxShadow(color: C.soft, spreadRadius: 1),
+        BoxShadow(color: Color(0x1210173A), offset: Offset(0, 4), blurRadius: 14),
+      ],
+    ),
+    onTap: onTap,
+    radius: 20,
+    color: Colors.white,
+    child: Container(
+      height: 76,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text('Монгол бөх', style: ts(26, weight: w800, height: 1.15, em: -0.02)),
-            ),
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: C.paleGold, borderRadius: BorderRadius.circular(15)),
+            child: AppIcon(icon, size: 32, fill: C.gold),
           ),
-          _icon(Ic.search, 'Бөх хайх', () => state.goTab(AppState.wrestlersTab)),
-          Transform.translate(
-            offset: const Offset(12, 0),
-            child: state.loggedIn
-                ? _icon(Ic.account, 'Миний хуудас', () => unawaited(MeScreen.open(context)))
-                : _icon(Ic.account, 'Нэвтрэх', () => unawaited(_signIn(context))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: OneLine(
+              label,
+              align: Alignment.centerLeft,
+              style: ts(18, weight: w700, height: 1.2),
+            ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _icon(Ic icon, String label, VoidCallback onTap) => Transform.translate(
-    offset: icon == Ic.search ? const Offset(12, 0) : Offset.zero,
-    child: Tap(
-      onTap: onTap,
-      radius: 24,
-      label: label,
-      child: SizedBox(width: 48, height: 48, child: Center(child: AppIcon(icon))),
     ),
   );
-
-  Future<void> _signIn(BuildContext context) async {
-    // Бөх бол нэвтрэхэд бөхийн хэсэг нь нээгдсэн
-    final state = AppScope.read(context);
-    if (await LoginScreen.open(context) && !state.bukh && context.mounted) unawaited(MeScreen.open(context));
-  }
 }
 
 /// Дараагийн тэмцээн, "Надад сануулаарай"
@@ -229,8 +233,19 @@ class _NextCardState extends State<_NextCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // CSS object-position: 50% 78%
-            Image.asset('assets/images/steppe.jpg', height: 140, fit: BoxFit.cover, alignment: const Alignment(0, 0.56), excludeFromSemantics: true),
+            // CSS object-position: 50% 78% → 50% 45%, аажмаар нааш цааш
+            Loop(
+              duration: const Duration(seconds: 14),
+              builder: (t, _) => Image.asset(
+                'assets/images/steppe.jpg',
+                height: 140,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                alignment: Alignment(0, 0.56 - 0.66 * t),
+                excludeFromSemantics: true,
+              ),
+              child: const SizedBox.shrink(),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               child: t == null
@@ -259,7 +274,7 @@ class _NextCardState extends State<_NextCard> {
                               ),
                             ),
                             const SizedBox(width: 16),
-                            _DaysLeft(t.daysLeft),
+                            Pop(child: _DaysLeft(t.daysLeft)),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -317,48 +332,6 @@ class _DaysLeft extends StatelessWidget {
   );
 }
 
-class _TopWrestler extends StatelessWidget {
-  final RankRow row;
-  const _TopWrestler(this.row);
-
-  @override
-  Widget build(BuildContext context) => Tap(
-    onTap: () => WrestlerScreen.open(context, row.wrestler),
-    child: Column(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Avatar(row.wrestler, size: 72),
-            Positioned(
-              left: -4,
-              top: -4,
-              child: Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: row.rank == 1 ? C.gold : C.blue),
-                child: Text(
-                  '${row.rank}',
-                  textScaler: TextScaler.noScaling,
-                  style: ts(15, weight: w700, color: row.rank == 1 ? C.ink : Colors.white, height: 1),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        OneLine(row.wrestler.name, style: ts(15, weight: w700, height: 1.3)),
-        Text(
-          '${row.total} оноо',
-          textAlign: TextAlign.center,
-          style: ts(15, color: C.mute),
-        ),
-      ],
-    ),
-  );
-}
-
 class _FollowedRow extends StatelessWidget {
   final Followed f;
   const _FollowedRow(this.f);
@@ -398,13 +371,12 @@ class _FollowedRow extends StatelessWidget {
 }
 
 class _RulesButton extends StatelessWidget {
-  final Color color;
-  const _RulesButton({required this.color});
+  const _RulesButton();
 
   @override
   Widget build(BuildContext context) => Tap(
     onTap: () => unawaited(showSheet(context, title: 'Бөхийн 3 энгийн дүрэм', child: const _Rules(), button: 'Ойлголоо')),
-    color: color,
+    color: C.paleBlue,
     radius: 16,
     child: Container(
       constraints: const BoxConstraints(minHeight: 58),

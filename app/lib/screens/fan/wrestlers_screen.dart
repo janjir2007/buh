@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models.dart';
@@ -8,14 +9,17 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/follow_button.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import 'wrestler_screen.dart';
 
-/// Бөхчүүд (Search): нэр, аймгаар хайх; Бүгд / Дагасан
+/// Бөхчүүд (Search): нэр, аймгаар хайх; Бүгд / Дагасан. Нүүрнээс нээгдэх дэд хуудас.
 class WrestlersScreen extends StatefulWidget {
-  final bool active;
-  const WrestlersScreen({super.key, required this.active});
+  const WrestlersScreen({super.key});
+
+  static Future<void> open(BuildContext context) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const WrestlersScreen()));
 
   @override
   State<WrestlersScreen> createState() => _WrestlersScreenState();
@@ -37,18 +41,7 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
   @override
   void initState() {
     super.initState();
-    _openIfNeeded();
-  }
-
-  @override
-  void didUpdateWidget(WrestlersScreen old) {
-    super.didUpdateWidget(old);
-    if (widget.active && !old.active) _openIfNeeded();
-  }
-
-  // Анх нээхэд, эсвэл өмнө нь ачаалж чадаагүй бол
-  void _openIfNeeded() {
-    if (widget.active && _list.items == null && !_list.busy) unawaited(_list.reload());
+    unawaited(_list.reload());
   }
 
   @override
@@ -73,25 +66,44 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: darkIcons,
+    child: Scaffold(
+      body: SafeArea(bottom: false, child: _body(context)),
+      bottomNavigationBar: const AppNav(),
+    ),
+  );
+
+  Widget _body(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+        // Зүүн талын 12: буцах сумны хүрэх талбай ирмэг рүү гарна
+        padding: const EdgeInsets.fromLTRB(8, 10, 20, 10),
         decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: C.line)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              header: true,
-              child: Text('Бөхчүүд', style: ts(28, weight: w800, height: 1.15, em: -0.02)),
+            Row(
+              children: [
+                IconTap(Ic.back, 'Буцах', () => Navigator.pop(context)),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text('Бөхчүүд', style: ts(28, weight: w800, height: 1.15, em: -0.02)),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            _search(),
             const SizedBox(height: 10),
-            Row(children: [_chip('Бүгд', false), const SizedBox(width: 8), _chip('Дагасан', true)]),
+            Padding(padding: const EdgeInsets.only(left: 12), child: _search()),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Row(children: [_chip('Бүгд', false), const SizedBox(width: 8), _chip('Дагасан', true)]),
+            ),
           ],
         ),
       ),
@@ -180,7 +192,9 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
         return _list.error == null ? const LoadingView() : ErrorView(error: _list.error!, onRetry: _list.reload);
       }
       if (items.isEmpty) return _none('Бөх олдсонгүй', 'Өөр нэр бичих эсвэл бүх бөхийг харна уу.', 'Бүх бөхийг харах', _clear);
-      return PagedList(list: _list, padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), row: _Row.new);
+      return Stage(
+        child: PagedList(list: _list, padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), row: _Row.new),
+      );
     },
   );
 
@@ -204,14 +218,16 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
     }
     return RefreshIndicator(
       onRefresh: state.loadMine,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          StaleLine(state.mineError),
-          for (final w in mine) _Row(w, key: ValueKey(w.id)),
-          const DemoNote(top: 12),
-        ],
+      child: Stage(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            StaleLine(state.mineError),
+            for (final (i, w) in mine.indexed) Enter.rise(i, key: ValueKey(w.id), child: _Row(w)),
+            const DemoNote(top: 12),
+          ],
+        ),
       ),
     );
   }

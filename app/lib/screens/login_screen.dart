@@ -10,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/icons.dart';
 import '../widgets/input_field.dart';
+import '../widgets/motion.dart';
 import '../widgets/ornament.dart';
 import '../widgets/resend_code.dart';
 import '../widgets/ui.dart';
@@ -202,9 +203,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 liveRegion: true,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(
+                  child: Shake(
                     _error!,
-                    style: ts(16, weight: w600, color: C.error),
+                    child: Text(
+                      _error!,
+                      style: ts(16, weight: w600, color: C.error),
+                    ),
                   ),
                 ),
               ),
@@ -329,43 +333,55 @@ class _Scene extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: BoxConstraints(minHeight: 170 + MediaQuery.paddingOf(context).top),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: C.blue,
-        image: DecorationImage(
-          image: const AssetImage('assets/images/steppe.jpg'),
-          fit: BoxFit.cover,
-          // Намхан дэлгэцэд гарчиг гэрийг халхлахгүй: зургийн дээд хэсгийг илүү харуулна
-          alignment: MediaQuery.sizeOf(context).height < 720 ? const Alignment(0, 0.1) : Alignment.bottomCenter,
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 18, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconTap(Ic.back, 'Буцах', onBack, color: Colors.white),
-                  TextLink('Алгасах', onSkip, color: Colors.white),
-                ],
-              ),
-            ),
-            Transform.translate(
-              offset: const Offset(0, -4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Монгол бөх',
-                  style: ts(44, weight: w800, color: Colors.white, height: 1.1, em: -0.03),
+    child: Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: ColoredBox(
+            color: C.blue,
+            child: ClipRect(
+              child: Loop(
+                duration: const Duration(seconds: 16),
+                builder: (t, photo) => Transform.scale(scale: 1 + 0.1 * t, child: photo),
+                child: Image.asset(
+                  'assets/images/steppe.jpg',
+                  fit: BoxFit.cover,
+                  // Намхан дэлгэцэд гарчиг гэрийг халхлахгүй: зургийн дээд хэсгийг илүү харуулна
+                  alignment: MediaQuery.sizeOf(context).height < 720 ? const Alignment(0, 0.1) : Alignment.bottomCenter,
+                  excludeFromSemantics: true,
                 ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+        SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 18, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconTap(Ic.back, 'Буцах', onBack, color: Colors.white),
+                    TextLink('Алгасах', onSkip, color: Colors.white),
+                  ],
+                ),
+              ),
+              Transform.translate(
+                offset: const Offset(0, -4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Монгол бөх',
+                    style: ts(44, weight: w800, color: Colors.white, height: 1.1, em: -0.03),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     ),
   );
 }

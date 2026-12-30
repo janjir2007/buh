@@ -5,10 +5,22 @@ const path = require("path");
 const { run } = require("./shots.cjs");
 
 const PARTS = {
-  home: [10, async ({ admin, home, open, tap, shot, each, wait, offline, block, hang, unblock, playAll, quiet, compare }) => {
+  home: [10, async ({ admin, home, open, tap, link, top, shot, each, wait, offline, block, hang, unblock, playAll, quiet, compare }) => {
     await open();
     await shot("01-home-match-on", { rest: true });
-    await tap("Бөхийн 3 энгийн дүрэм");
+    await tap("Алтан цом");
+    await shot("13-altan-tsom");
+    await tap("Тасалбар");
+    await shot("14-tickets");
+    await tap("Би"); // зочин: эхлээд нэвтрэх
+    await wait(700);
+    await shot("15-me-signed-out");
+    await tap("Алгасах");
+    await wait(600);
+    await shot("16-back-to-tickets");
+    await tap("Нүүр");
+    await wait(300);
+    await link("Бөхийн 3 энгийн дүрэм");
     await shot("02-home-rules");
 
     let { live } = await home();
@@ -28,8 +40,10 @@ const PARTS = {
     // Интернэт тасарсан: хуучин мэдээлэл хэвээр, дээр нь жижиг мөр
     await offline(true);
     await wait(500);
-    await tap("Чансаа");
+    await link("Чансаа");
+    await wait(600);
     await tap("Нүүр");
+    await top();
     await wait(1200);
     await shot("06-home-offline-line");
     await offline(false);
@@ -53,9 +67,9 @@ const PARTS = {
     await each(({ page }) => page.getByRole("switch", { name: "Сануулахаар тохирлоо" }).waitFor());
     await wait(4500);
     await shot("12-home-reminder-on");
-    await compare("01-home-match-on", 1, 0);
-    await compare("10-home-quiet", 3, 2);
-    await compare("11-login", 2, 3);
+    await compare("01-home-match-on", "Main");
+    await compare("10-home-quiet", "HomeQuiet");
+    await compare("11-login", "Login");
   }],
 
   matches: [11, async ({ admin, home, open, tap, shot, wait, offline, block, hang, unblock, reply, playAll, quiet, compare }) => {
@@ -122,14 +136,14 @@ const PARTS = {
     await matches();
     await tap("Дүн");
     await shot("35-results-empty");
-    await compare("20-now-match-on", 1, 1);
-    await compare("22-results-round-3", 1, 2);
+    await compare("20-now-match-on", "Live");
+    await compare("22-results-round-3", "Pairings");
   }],
 
-  wrestlers: [12, async ({ home, open, tap, shot, each, wait, block, hang, unblock, offline, login, type, reply, compare }) => {
+  wrestlers: [12, async ({ home, open, tap, link, shot, each, wait, block, hang, unblock, offline, login, type, reply, compare }) => {
     const list = async () => {
       await open();
-      await tap("Бөхчүүд");
+      await link("Бөхчүүд");
       await wait(700);
     };
     await login("88110001");
@@ -174,15 +188,15 @@ const PARTS = {
     await hang();
     await list();
     await shot("49-wrestlers-loading");
-    await compare("40-wrestlers", 1, 3);
-    await compare("44-wrestler-record", 2, 0);
-    await compare("45-wrestler-bio", 3, 1);
+    await compare("40-wrestlers", "Search");
+    await compare("44-wrestler-record", "Wrestler");
+    await compare("45-wrestler-bio", "WrestlerBio");
   }],
 
-  ranking: [13, async ({ open, tap, shot, each, wait, block, hang, unblock, offline, reply, compare }) => {
+  ranking: [13, async ({ open, tap, link, top, shot, each, wait, block, hang, unblock, offline, reply, compare }) => {
     const ranking = async () => {
       await open();
-      await tap("Чансаа");
+      await link("Чансаа");
       await wait(700);
     };
     await ranking();
@@ -195,6 +209,7 @@ const PARTS = {
     await each(({ page }) => page.getByRole("button", { name: /^6\s/ }).first().click());
     await wait(500);
     await shot("52-ranking-history-no-internet");
+    await top(); // нээсэн мөр рүү гүйлгэсэн байж болно
     await tap("Онооны дүрэм");
     await wait(500);
     await shot("53-rules-no-internet");
@@ -219,20 +234,20 @@ const PARTS = {
     await hang();
     await ranking();
     await shot("59-ranking-loading");
-    await compare("50-ranking", 2, 2);
-    await compare("54-rules", 3, 0);
+    await compare("50-ranking", "Ranking");
+    await compare("54-rules", "Rules");
   }],
 
   me: [14, async ({ open, tap, shot, wait, block, hang, unblock, offline, login, bottom, compare }) => {
     const me = async () => {
       await open();
-      await tap("Миний хуудас");
+      await tap("Би");
       await wait(900);
     };
     await login("88110001");
     await me();
     await shot("60-me", { rest: true });
-    await compare("60-me", 3, 3);
+    await compare("60-me", "Me");
     await bottom();
     await tap("Бүртгэл устгах");
     await wait(400);
@@ -255,7 +270,7 @@ const PARTS = {
   account: [15, async ({ open, tap, shot, each, wait, type, bottom }) => {
     await open();
     // Хэмжээ бүр өөрийн дугаараар бүртгүүлнэ
-    await tap("Нэвтрэх");
+    await tap("Би"); // зочин: нэвтрэх
     await wait(600);
     await tap("Бүртгүүлэх");
     await wait(300);
@@ -301,7 +316,7 @@ const PARTS = {
     await bottom();
     await tap("Гарах");
     await wait(500);
-    await tap("Нэвтрэх");
+    await tap("Би"); // зочин: нэвтрэх
     await wait(500);
     await tap("Нууц үг мартсан?");
     await type("Утасны дугаар", "88110001");
@@ -311,7 +326,7 @@ const PARTS = {
     await shot("75-reset-code", { rest: true });
   }],
   // Дагасан бөх ялахад: жинхэнэ дүн, буцаалт, хоёр бөх, финал
-  winner: [16, async ({ admin, home, open, tap, shot, each, wait, login, db, compare, bottom }) => {
+  winner: [16, async ({ admin, home, open, tap, link, shot, each, wait, login, db, compare, bottom }) => {
     const follow = (...ids) => db(`const u = await db.User.findOne({ where: { phone: "88110001" } });
       await db.Follow.destroy({ where: { userId: u.id } });
       await db.Follow.bulkCreate(${JSON.stringify(ids)}.map((wrestlerId) => ({ userId: u.id, wrestlerId })));`);
@@ -325,11 +340,11 @@ const PARTS = {
     await login("88110001");
     follow(a.red.id, b.red.id);
     await open();
-    await tap("Чансаа"); // Нүүр, Барилдаанаас өөр таб
+    await link("Чансаа"); // Нүүр, Барилдаанаас өөр таб
     await win(a);
     await see("Яллаа!");
     await shot("80-winner");
-    await compare("80-winner", 2, 1);
+    await compare("80-winner", "Winner");
     await admin("POST", `/matches/${a.id}/undo`);
     await gone();
     await win(b);
@@ -368,8 +383,7 @@ const PARTS = {
     await bottom();
     await see("Түрүүлсэн");
     await shot("83-champion-home");
-    await open(); // толгойн товч дээд талд
-    await tap("Миний хуудас");
+    await tap("Би");
     await see("Түрүүлсэн");
     await shot("84-champion-me");
   }],
@@ -386,7 +400,7 @@ const PARTS = {
     await login("88110000");
     await wait(1500);
     await shot("90-bukh-match", { rest: true });
-    await compare("90-bukh-match", 4, 0);
+    await compare("90-bukh-match", "WrMatch");
 
     // Хариу ирэхгүй байхад илгээсэн гэж харуулахгүй
     await hang();
@@ -421,7 +435,7 @@ const PARTS = {
     await admin("POST", `/matches/${mine.id}/result`, { winnerId: me.id });
     await see("Та яллаа!");
     await shot("95-bukh-won", { rest: true });
-    await compare("95-bukh-won", 5, 2);
+    await compare("95-bukh-won", "WrMatchWon");
     await tap("Тэмцээний явцыг харах");
     await wait(900);
     await shot("96-bukh-live");
@@ -450,7 +464,7 @@ const PARTS = {
     await open();
     await wait(600);
     await shot("99-bukh-home", { rest: true });
-    await compare("99-bukh-home", 5, 3);
+    await compare("99-bukh-home", "WrHome");
     await tap("Бүртгүүлэх");
     await wait(900);
     await shot("100-bukh-entry");
@@ -501,7 +515,7 @@ const PARTS = {
     await see("Хүсэлт илгээлээ", 12_000, me);
     await reload("Тэмцээн");
     await shot("111-signup-sent");
-    await compare("111-signup-sent", 4, 1);
+    await compare("111-signup-sent", "WrSignup");
     await decide("entries", false, "Эмчийн үзлэгт ороогүй байна");
     await reload("Тэмцээн");
     await see("Эмчийн үзлэгт ороогүй байна");
@@ -536,7 +550,7 @@ const PARTS = {
     await tap("Би");
     await see("118 кг, шинэ 121 кг");
     await shot("116-profile", { rest: true });
-    await compare("116-profile", 4, 3);
+    await compare("116-profile", "WrProfile");
     await decide("profiles", false, "Эмчийн бичиг хавсаргана уу");
     await reload("Би");
     await see("Татгалзсан (121 кг): Эмчийн бичиг хавсаргана уу");
@@ -596,7 +610,7 @@ const PARTS = {
     await see("Миний цол");
     await wait(600);
     await shot("120-record", { rest: true });
-    await compare("120-record", 4, 2);
+    await compare("120-record", "WrRecord");
     await tap(/^Чансаа/);
     await see("Улсын");
     await wait(900);
@@ -608,7 +622,7 @@ const PARTS = {
     await see("Аль наадам");
     await wait(400);
     await shot("122-title");
-    await compare("122-title", 5, 0);
+    await compare("122-title", "WrTitle");
     const file = path.join(__dirname, "..", "..", "admin", "public", "steppe.jpg");
     const attach = async () => {
       const chooser = me.waitForEvent("filechooser");

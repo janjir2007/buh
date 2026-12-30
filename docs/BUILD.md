@@ -11,6 +11,11 @@
 | 4 | Апп: бөхийн хэсэг | `feature/app-bukh` |
 | 5 | Realtime + мэдэгдэл | `feature/realtime` |
 | 6 | Жинхэнэ SMS, Google, Facebook, push | `feature/integrations` |
+| 7 | Апп: шинэ дизайн (доод цэс, нүүр, хөдөлгөөн) | `feature/new-design` |
+| 8 | Алтан цом | `feature/altan-tsom` |
+| 9 | Тасалбар | |
+
+App Store, Play Store-д 8, 9-р алхмаас өмнө гаргахгүй: "Алтан цом", "Тасалбар" таб нь "Удахгүй нээгдэнэ" гэж байгаа.
 
 ---
 

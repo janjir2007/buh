@@ -5,6 +5,7 @@ import '../models.dart';
 import '../screens/login_screen.dart';
 import '../state.dart';
 import '../theme.dart';
+import 'motion.dart';
 import 'ui.dart';
 
 /// Дагах / Дагасан. Зочинд эхлээд нэвтрэхийг санал болгоно, нэвтэрсний дараа дагасан болно.
@@ -21,12 +22,14 @@ class FollowButton extends StatefulWidget {
 
 class _FollowButtonState extends State<FollowButton> {
   bool _busy = false;
+  int _taps = 0;
 
   Future<void> _toggle(bool on) async {
     if (_busy) return;
     final state = AppScope.read(context);
     if (!state.loggedIn && !await LoginScreen.open(context)) return;
     _busy = true;
+    if (mounted) setState(() => _taps++);
     try {
       await state.setFollow(widget.wrestler, on);
     } on ApiException catch (e) {
@@ -47,28 +50,34 @@ class _FollowButtonState extends State<FollowButton> {
       (false, false) => (Colors.white, C.blue),
     };
     final text = !on ? 'Дагах' : (red ? 'Дагаж байна' : 'Дагасан');
-    return Tap(
-      toggled: on,
-      onTap: () => _toggle(!on),
-      radius: 12,
-      color: back,
-      label: '${widget.wrestler.name} дагах',
-      child: ExcludeSemantics(
-        child: Container(
-          constraints: BoxConstraints(minHeight: 48, minWidth: red ? 0 : 88),
-          padding: EdgeInsets.symmetric(horizontal: red ? 18 : 12),
-          decoration: red
-              ? null
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: C.blue, width: 1.5),
-                ),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(
-              text,
-              style: ts(red ? 16 : 15, weight: red ? w700 : w600, color: front),
+    return PopWhen(
+      on: false,
+      again: _taps,
+      from: 0.8,
+      duration: const Duration(milliseconds: 350),
+      child: Tap(
+        toggled: on,
+        onTap: () => _toggle(!on),
+        radius: 12,
+        color: back,
+        label: '${widget.wrestler.name} дагах',
+        child: ExcludeSemantics(
+          child: Container(
+            constraints: BoxConstraints(minHeight: 48, minWidth: red ? 0 : 88),
+            padding: EdgeInsets.symmetric(horizontal: red ? 18 : 12),
+            decoration: red
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: C.blue, width: 1.5),
+                  ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                text,
+                style: ts(red ? 16 : 15, weight: red ? w700 : w600, color: front),
+              ),
             ),
           ),
         ),

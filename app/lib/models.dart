@@ -138,17 +138,12 @@ class HomeData {
   final LiveTournament? live;
   final List<Tournament> upcoming;
   final Champion? lastChampion;
-  final int rankingYear, currentYear;
-  final List<RankRow> top;
 
   HomeData(Json j)
     : serverTime = _time(j['serverTime']),
       live = j['live'] is Map ? LiveTournament(asJson(j['live'])) : null,
       upcoming = asList(j['upcoming'], Tournament.new),
-      lastChampion = asJson(j['lastChampion'])['wrestler'] is Map ? Champion(asJson(j['lastChampion'])) : null,
-      rankingYear = _i(asJson(j['ranking'])['year']),
-      currentYear = _i(asJson(j['ranking'])['currentYear']),
-      top = asList(asJson(j['ranking'])['top'], RankRow.new);
+      lastChampion = asJson(j['lastChampion'])['wrestler'] is Map ? Champion(asJson(j['lastChampion'])) : null;
 }
 
 /// Миний дагадаг бөх, өнөөдрийн тэмцээн дэх байдал

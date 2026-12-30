@@ -10,6 +10,7 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/follow_button.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 
@@ -43,56 +44,50 @@ class _WrestlerScreenState extends State<WrestlerScreen> {
   @override
   Widget build(BuildContext context) {
     _page.visible = ModalRoute.isCurrentOf(context) ?? true;
-    final state = AppScope.read(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: lightIcons,
       child: Scaffold(
-        // Бөхийн хэсгээс нээсэн бол цэс нь бөхийнх хэвээр
-        bottomNavigationBar: NavBar(
-          tab: state.bukh ? null : AppState.wrestlersTab,
-          tabs: state.bukh ? bukhTabs : fanTabs,
-          onTap: (i) {
-            Navigator.of(context).popUntil((r) => r.isFirst);
-            state.bukh ? state.goBukhTab(i) : state.goTab(i);
-          },
-        ),
-        body: ListenableBuilder(
-          listenable: _page,
-          builder: (context, _) {
-            final data = _page.data;
-            final head = _Head(data?.card ?? widget.card);
-            if (data == null) {
-              return Column(
-                children: [
-                  head,
-                  Expanded(
-                    child: _page.error == null ? const LoadingView() : ErrorView(error: _page.error!, onRetry: _page.refresh),
-                  ),
-                ],
-              );
-            }
-            return RefreshIndicator(
-              onRefresh: _page.refresh,
-              child: ListView(
-                padding: EdgeInsets.zero,
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  head,
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: Column(
-                      children: [
-                        StaleLine(_page.error),
-                        Segmented(labels: const ['Амжилт', 'Намтар'], index: _tab, onTap: (i) => setState(() => _tab = i)),
-                      ],
+        // Ямар табаас нээсэн, тэр нь идэвхтэй хэвээр (бөхийн хэсэгт бөхийн цэс)
+        bottomNavigationBar: const AppNav(),
+        body: Stage(
+          child: ListenableBuilder(
+            listenable: _page,
+            builder: (context, _) {
+              final data = _page.data;
+              final head = _Head(data?.card ?? widget.card);
+              if (data == null) {
+                return Column(
+                  children: [
+                    head,
+                    Expanded(
+                      child: _page.error == null ? const LoadingView() : ErrorView(error: _page.error!, onRetry: _page.refresh),
                     ),
-                  ),
-                  if (_tab == 0) _Record(data) else _Bio(data),
-                  const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 18), child: DemoNote(top: 0)),
-                ],
-              ),
-            );
-          },
+                  ],
+                );
+              }
+              return RefreshIndicator(
+                onRefresh: _page.refresh,
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    head,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: Column(
+                        children: [
+                          StaleLine(_page.error),
+                          Segmented(labels: const ['Амжилт', 'Намтар'], index: _tab, onTap: (i) => setState(() => _tab = i)),
+                        ],
+                      ),
+                    ),
+                    Stage(key: ValueKey(_tab), child: _tab == 0 ? _Record(data) : _Bio(data)),
+                    const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 32), child: DemoNote(top: 0)),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -136,7 +131,9 @@ class _Head extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 4, 0, 0),
           child: Row(
             children: [
-              Avatar(w, size: 116, ring: Colors.white, ringWidth: 4),
+              Pop(
+                child: Avatar(w, size: 116, ring: Colors.white, ringWidth: 4),
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -210,7 +207,7 @@ class _Record extends StatelessWidget {
     if (w.bouts == 0 && w.naadam.isEmpty && w.beatenToday.isEmpty) return const _Empty('Амжилтын мэдээлэл хараахан алга');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+      children: rising([
         if (w.bouts > 0)
           _Section(
             thisYear ? 'Энэ жил' : '${w.seasonYear} он',
@@ -218,16 +215,16 @@ class _Record extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _number(w.bouts, 'барилдсан', C.ink),
+                  _number(0, w.bouts, 'барилдсан', C.ink),
                   const SizedBox(width: 12),
-                  _number(w.wins, 'ялсан', C.blue),
+                  _number(1, w.wins, 'ялсан', C.blue),
                   const SizedBox(width: 12),
-                  _number(w.losses, 'ялагдсан', C.error),
+                  _number(2, w.losses, 'ялагдсан', C.error),
                 ],
               ),
             ],
           ),
-        if (w.naadam.isNotEmpty) _Section('Улсын наадамд', children: [for (final n in w.naadam) _NaadamRow(n)]),
+        if (w.naadam.isNotEmpty) _Section('Улсын наадамд', children: [for (final (i, n) in w.naadam.indexed) _NaadamRow(n, row: i)]),
         if (w.beatenToday.isNotEmpty)
           _Section(
             '${sinceText(w.onlyToday)} хэнийг ялсан бэ?',
@@ -251,25 +248,28 @@ class _Record extends StatelessWidget {
             ],
           ),
         const SizedBox(height: 20),
-      ],
+      ]),
     );
   }
 
-  Widget _number(int n, String label, Color color) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        OneLine(
-          '$n',
-          align: Alignment.centerLeft,
-          style: ts(30, weight: w800, color: color, height: 1.1),
-        ),
-        OneLine(
-          label,
-          align: Alignment.centerLeft,
-          style: ts(15, color: C.mute),
-        ),
-      ],
+  Widget _number(int i, int n, String label, Color color) => Expanded(
+    child: Pop.nth(
+      i,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OneLine(
+            '$n',
+            align: Alignment.centerLeft,
+            style: ts(30, weight: w800, color: color, height: 1.1),
+          ),
+          OneLine(
+            label,
+            align: Alignment.centerLeft,
+            style: ts(15, color: C.mute),
+          ),
+        ],
+      ),
     ),
   );
 
@@ -293,7 +293,8 @@ class _Record extends StatelessWidget {
 
 class _NaadamRow extends StatelessWidget {
   final Naadam n;
-  const _NaadamRow(this.n);
+  final int row;
+  const _NaadamRow(this.n, {required this.row});
 
   /// "Улсын гарьд" → "Гарьд болсон"
   static String _became(String title) {
@@ -344,9 +345,12 @@ class _NaadamRow extends StatelessWidget {
                       for (var i = 0; i < total; i++) ...[
                         if (i > 0) const SizedBox(width: 3),
                         Expanded(
-                          child: Container(
-                            height: 14,
-                            decoration: BoxDecoration(color: i < n.rounds ? C.blue : C.track, borderRadius: BorderRadius.circular(4)),
+                          child: Grow(
+                            delay: 90 * min<int>(row, 8) + 45 * min<int>(i, 12),
+                            child: Container(
+                              height: 14,
+                              decoration: BoxDecoration(color: i < n.rounds ? C.blue : C.track, borderRadius: BorderRadius.circular(4)),
+                            ),
                           ),
                         ),
                       ],
@@ -383,7 +387,7 @@ class _Bio extends StatelessWidget {
     if (tiles.isEmpty && w.titles.isEmpty && rows.isEmpty) return const _Empty('Намтрын мэдээлэл хараахан алга');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+      children: rising([
         if (tiles.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
@@ -392,31 +396,34 @@ class _Bio extends StatelessWidget {
                 for (final (i, (n, unit, label)) in tiles.indexed) ...[
                   if (i > 0) const SizedBox(width: 10),
                   Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-                      decoration: BoxDecoration(color: C.paleBlue, borderRadius: BorderRadius.circular(16)),
-                      child: Column(
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '$n',
-                                    style: ts(25, weight: w800, height: 1.1),
-                                  ),
-                                  TextSpan(
-                                    text: ' $unit',
-                                    style: ts(15, weight: w600),
-                                  ),
-                                ],
+                    child: Pop.nth(
+                      i,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                        decoration: BoxDecoration(color: C.paleBlue, borderRadius: BorderRadius.circular(16)),
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '$n',
+                                      style: ts(25, weight: w800, height: 1.1),
+                                    ),
+                                    TextSpan(
+                                      text: ' $unit',
+                                      style: ts(15, weight: w600),
+                                    ),
+                                  ],
+                                ),
+                                style: ts(17),
                               ),
-                              style: ts(17),
                             ),
-                          ),
-                          OneLine(label, style: ts(15, color: C.mute)),
-                        ],
+                            OneLine(label, style: ts(15, color: C.mute)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -459,7 +466,7 @@ class _Bio extends StatelessWidget {
             ],
           ),
         const SizedBox(height: 20),
-      ],
+      ]),
     );
   }
 }

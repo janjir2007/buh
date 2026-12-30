@@ -9,6 +9,7 @@ import '../../models.dart';
 import '../../poller.dart';
 import '../../state.dart';
 import '../../theme.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import '../fan/ranking_screen.dart';
@@ -42,14 +43,7 @@ class _RecordScreenState extends State<RecordScreen> {
       value: lightIcons,
       child: Scaffold(
         body: BukhPage('Миний амжилт', _page, onBack: () => Navigator.pop(context), builder: _content),
-        bottomNavigationBar: NavBar(
-          tab: 2,
-          tabs: bukhTabs,
-          onTap: (i) {
-            Navigator.of(context).popUntil((r) => r.isFirst);
-            _state.goBukhTab(i);
-          },
-        ),
+        bottomNavigationBar: const AppNav(bukhTab: 2),
       ),
     );
   }
@@ -63,7 +57,7 @@ class _RecordScreenState extends State<RecordScreen> {
           children: [
             Expanded(
               child: Tap(
-                onTap: () => unawaited(_ranking()),
+                onTap: () => unawaited(RankingScreen.open(context, bukhTab: 2)),
                 color: C.blue,
                 radius: 18,
                 child: _Tile(
@@ -116,15 +110,6 @@ class _RecordScreenState extends State<RecordScreen> {
       ),
     ];
   }
-
-  Future<void> _ranking() => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: lightIcons,
-        child: Scaffold(body: RankingScreen(active: true, onBack: () => Navigator.pop(context))),
-      ),
-    ),
-  );
 }
 
 class _Tile extends StatelessWidget {
@@ -179,11 +164,15 @@ class _Bars extends StatelessWidget {
                           children: [
                             OneLine('+${p.points}', style: ts(17, weight: w700)),
                             const SizedBox(height: 4),
-                            Container(
-                              height: most <= 0 ? 0 : max(4, 92 * p.points / most),
-                              decoration: BoxDecoration(
-                                color: p.points == most ? C.red : C.blue,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                            Grow(
+                              up: true,
+                              delay: 150 + 110 * min(i, 8),
+                              child: Container(
+                                height: most <= 0 ? 0 : max(4, 92 * p.points / most),
+                                decoration: BoxDecoration(
+                                  color: p.points == most ? C.red : C.blue,
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 5),

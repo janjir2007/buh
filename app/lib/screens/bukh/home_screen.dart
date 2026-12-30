@@ -12,6 +12,7 @@ import '../../server_switch.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 import '../fan/wrestler_screen.dart';
 import 'entry.dart';
@@ -33,6 +34,9 @@ class BukhHomeScreen extends StatefulWidget {
 
 class _BukhHomeScreenState extends State<BukhHomeScreen> {
   late final AppState _state = AppScope.read(context);
+
+  /// Одоо баярлаж буй ялалт
+  String? _party;
   late final _page = Poller<_Data>(_load, every: (d) => Duration(seconds: d == null || d.home.playing ? 5 : 30));
   late final _ready = ServerSwitch(
     changed: _redraw,
@@ -70,6 +74,16 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
     return (home: home, at: clock.now(), ready: ready, entry: entry);
   }
 
+  /// Нэг ялалтад нэг удаа, "Та яллаа!" дэлгэц дээр байхад
+  void _celebrate(BukhHome h) {
+    if (h.state != 'won') {
+      _party = null;
+      return;
+    }
+    final win = '${h.wrestler.id}|${h.tournament}|${h.champion ? 'champion' : h.nextRound}';
+    if (_state.celebrated != win) _party = _state.celebrated = win;
+  }
+
   @override
   Widget build(BuildContext context) {
     _page.visible = widget.active && (ModalRoute.isCurrentOf(context) ?? true);
@@ -83,6 +97,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
             child: _page.error == null ? const LoadingView() : ErrorView(error: _page.error!, onRetry: _page.refresh),
           );
         }
+        _celebrate(d.home);
         final age = clock.now().difference(d.at);
         final stale = _page.error != null || age > Duration(seconds: d.home.playing ? 12 : 45);
         return ColoredBox(
@@ -95,19 +110,26 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
                 children: [
                   if (stale) _StaleBanner(_page.error, age, _page.refresh),
                   Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: _page.refresh,
-                      child: ListView(
-                        key: ValueKey(d.home.state),
-                        padding: EdgeInsets.zero,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: switch (d.home.state) {
-                          'match_day' => _matchDay(d, stale),
-                          'won' => _won(d.home),
-                          'out' => _out(d.home),
-                          _ => _normal(d),
-                        },
-                      ),
+                    child: Stack(
+                      children: [
+                        RefreshIndicator(
+                          onRefresh: _page.refresh,
+                          child: Stage(
+                            key: ValueKey(d.home.state),
+                            child: ListView(
+                              padding: EdgeInsets.zero,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: _parts(switch (d.home.state) {
+                                'match_day' => _matchDay(d, stale),
+                                'won' => _won(d.home),
+                                'out' => _out(d.home),
+                                _ => _normal(d),
+                              }),
+                            ),
+                          ),
+                        ),
+                        if (_party != null) Positioned.fill(child: Confetti(key: ValueKey(_party))),
+                      ],
                     ),
                   ),
                 ],
@@ -118,6 +140,9 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
       },
     );
   }
+
+  /// Толгойн зураг өөрөө хөдөлнө, доорх хэсгүүд дараалан орж ирнэ
+  static List<Widget> _parts(List<Widget> parts) => [parts.first, ...rising(parts.skip(1).toList())];
 
   // ---------- Энгийн өдөр ----------
 
@@ -143,10 +168,12 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
                     width: 190 * s,
                     child: Transform.translate(
                       offset: const Offset(-6, 0),
-                      child: OneLine(
-                        '${h.rank}',
-                        align: Alignment.centerLeft,
-                        style: ts(176, weight: w800, height: 0.92, em: -0.04, color: C.darkBlue),
+                      child: Pop(
+                        child: OneLine(
+                          '${h.rank}',
+                          align: Alignment.centerLeft,
+                          style: ts(176, weight: w800, height: 0.92, em: -0.04, color: C.darkBlue),
+                        ),
                       ),
                     ),
                   ),
@@ -189,9 +216,12 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
                   for (var i = 0; i < t.rounds; i++) ...[
                     if (i > 0) const SizedBox(width: 6),
                     Expanded(
-                      child: Container(
-                        height: 12,
-                        decoration: BoxDecoration(color: i < t.best ? C.blue : C.track, borderRadius: BorderRadius.circular(6)),
+                      child: Grow(
+                        delay: 400 + 160 * min(i, 8),
+                        child: Container(
+                          height: 12,
+                          decoration: BoxDecoration(color: i < t.best ? C.blue : C.track, borderRadius: BorderRadius.circular(6)),
+                        ),
                       ),
                     ),
                   ],
@@ -251,9 +281,11 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
         children: [
           Column(
             children: [
-              Text(
-                t.daysLeft == 0 ? '0' : '${t.daysLeft}',
-                style: ts(50, weight: w800, height: 0.95, em: -0.03, color: C.blue),
+              Pop(
+                child: Text(
+                  t.daysLeft == 0 ? '0' : '${t.daysLeft}',
+                  style: ts(50, weight: w800, height: 0.95, em: -0.03, color: C.blue),
+                ),
               ),
               Text(
                 'хоног',
@@ -307,6 +339,7 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
     );
     return [
       _Gold(
+        key: ValueKey(id), // шинэ өрсөлдөгчтэй болоход хоёр талаас дахин орж ирнэ
         height: 318,
         builder: (s) => [
           Positioned(
@@ -332,8 +365,26 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
               ],
             ),
           ),
-          _Figure(opponent, h.opponentCutout, left: 134 * s, width: 318 * s, height: 197 * s, round: Offset(214 * s, 20 * s), size: 150 * s),
-          _Figure(h.wrestler, h.cutout, left: -62 * s, width: 318 * s, height: 197 * s, round: Offset(26 * s, 20 * s), size: 150 * s),
+          _Figure(
+            opponent,
+            h.opponentCutout,
+            from: const Offset(120, 0),
+            left: 134 * s,
+            width: 318 * s,
+            height: 197 * s,
+            round: Offset(214 * s, 20 * s),
+            size: 150 * s,
+          ),
+          _Figure(
+            h.wrestler,
+            h.cutout,
+            from: const Offset(-120, 0),
+            left: -62 * s,
+            width: 318 * s,
+            height: 197 * s,
+            round: Offset(26 * s, 20 * s),
+            size: 150 * s,
+          ),
         ],
       ),
       Container(
@@ -427,9 +478,11 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
         top: 18,
         child: Semantics(
           header: true,
-          child: OneLine(
-            title,
-            style: ts(62, weight: w800, height: 1, em: -0.04, color: C.darkBlue),
+          child: Pop.big(
+            child: OneLine(
+              title,
+              style: ts(62, weight: w800, height: 1, em: -0.04, color: C.darkBlue),
+            ),
           ),
         ),
       ),
@@ -560,21 +613,23 @@ class _StaleBanner extends StatelessWidget {
 class _Gold extends StatelessWidget {
   final double height;
   final List<Widget> Function(double s) builder;
-  const _Gold({required this.height, required this.builder});
+  const _Gold({super.key, required this.height, required this.builder});
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final s = min(box.maxWidth / 390, 1.2);
-      // Том үсэгтэй үед гарчиг зурагтай давхцахгүй
-      final extra = 60 * max(0, MediaQuery.textScalerOf(context).scale(1) - 1);
-      return Container(
-        height: height * s + extra,
-        clipBehavior: Clip.hardEdge,
-        decoration: const BoxDecoration(color: C.gold),
-        child: Stack(children: builder(s)),
-      );
-    },
+  Widget build(BuildContext context) => Stage(
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final s = min(box.maxWidth / 390, 1.2);
+        // Том үсэгтэй үед гарчиг зурагтай давхцахгүй
+        final extra = 60 * max(0, MediaQuery.textScalerOf(context).scale(1) - 1);
+        return Container(
+          height: height * s + extra,
+          clipBehavior: Clip.hardEdge,
+          decoration: const BoxDecoration(color: C.gold),
+          child: Stack(children: builder(s)),
+        );
+      },
+    ),
   );
 }
 
@@ -586,26 +641,46 @@ class _Figure extends StatelessWidget {
 
   /// Дугуй зургийн байр: зүүн, доод талаас
   final Offset round;
-  const _Figure(this.wrestler, this.cutout, {required this.left, required this.width, required this.height, required this.round, required this.size});
+
+  /// Хаанаас орж ирэх: доороос, тэмцээний өдөр хажуугаас
+  final Offset from;
+  const _Figure(
+    this.wrestler,
+    this.cutout, {
+    required this.left,
+    required this.width,
+    required this.height,
+    required this.round,
+    required this.size,
+    this.from = const Offset(0, 70),
+  });
 
   @override
   Widget build(BuildContext context) {
     final url = AppScope.read(context).api.photoUrl(cutout);
     final circle = Avatar(wrestler, size: size, ring: Colors.white, ringWidth: 6);
-    if (url == null) return Positioned(left: round.dx, bottom: round.dy, child: circle);
+    Widget enter(Widget child) => Enter(
+      from: from,
+      ms: from.dx == 0 ? 700 : 600,
+      curve: from.dx == 0 ? const Cubic(0.2, 0.9, 0.3, 1) : const Cubic(0.2, 1.1, 0.4, 1),
+      child: child,
+    );
+    if (url == null) return Positioned(left: round.dx, bottom: round.dy, child: enter(circle));
     return Positioned(
       left: left,
       bottom: 0,
       width: width,
       height: height,
-      child: Image.network(
-        url,
-        fit: BoxFit.fill,
-        gaplessPlayback: true,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => Stack(
-          clipBehavior: Clip.none,
-          children: [Positioned(left: round.dx - left, bottom: round.dy, child: circle)],
+      child: enter(
+        Image.network(
+          url,
+          fit: BoxFit.fill,
+          gaplessPlayback: true,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => Stack(
+            clipBehavior: Clip.none,
+            children: [Positioned(left: round.dx - left, bottom: round.dy, child: circle)],
+          ),
         ),
       ),
     );

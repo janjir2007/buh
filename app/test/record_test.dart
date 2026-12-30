@@ -159,13 +159,15 @@ void main() {
     }
   });
 
-  testWidgets('чансааны хуудас бөхийн хэсэгт буцах товчтой, үзэгчийн табд товчгүй', (tester) async {
+  testWidgets('чансааны хуудас үзэгчийн хэсэгт ч буцах товчтой', (tester) async {
     final b = Bukh(normal())..me = null;
     b.api.on('GET /ranking', (_) => {'year': 2026, 'currentYear': 2026, 'items': <Json>[], 'pages': 1});
     await open(tester, b, known: false);
-    await tester.tap(find.text('Чансаа').last);
+    await openPage(tester, 'Чансаа');
+    expect(find.byType(RankingScreen), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Буцах'));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Буцах'), findsNothing);
+    expect(find.byType(RankingScreen), findsNothing);
     await stop(tester);
   });
 }

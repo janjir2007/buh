@@ -52,7 +52,7 @@ void main() {
 
   test('дутуу, буруу хариунд унахгүй', () {
     final d = HomeData(const {});
-    expect([d.live, d.upcoming, d.top, d.lastChampion], [null, <Object>[], <Object>[], null]);
+    expect([d.live, d.upcoming, d.lastChampion], [null, <Object>[], null]);
     final m = MatchInfo(h.result);
     expect([m.winner.name, m.loser!.name], ['Д.Тэнгисболд', 'Т.Чулуунхүү']);
   });
