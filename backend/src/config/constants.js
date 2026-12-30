@@ -12,4 +12,8 @@ module.exports = {
   // Бөх өөрөө засах хүсэлт гаргаж болох талбарууд
   PROFILE_FIELDS: ['weight', 'height', 'aimag', 'sum', 'club', 'phone'],
   MAX_TOURNAMENT_SIZE: 1024,
+  // Алтан цом
+  SEASON_STATUSES: ['draft', 'live', 'finished'],
+  MEETING_STAGES: ['league', 'semifinal', 'third', 'final'],
+  MEETING_STATUSES: ['scheduled', 'live', 'done', 'cancelled'],
 };
