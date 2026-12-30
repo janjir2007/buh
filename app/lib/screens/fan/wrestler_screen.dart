@@ -43,19 +43,11 @@ class _WrestlerScreenState extends State<WrestlerScreen> {
   @override
   Widget build(BuildContext context) {
     _page.visible = ModalRoute.isCurrentOf(context) ?? true;
-    final state = AppScope.read(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: lightIcons,
       child: Scaffold(
-        // Бөхийн хэсгээс нээсэн бол цэс нь бөхийнх хэвээр
-        bottomNavigationBar: NavBar(
-          tab: state.bukh ? null : AppState.wrestlersTab,
-          tabs: state.bukh ? bukhTabs : fanTabs,
-          onTap: (i) {
-            Navigator.of(context).popUntil((r) => r.isFirst);
-            state.bukh ? state.goBukhTab(i) : state.goTab(i);
-          },
-        ),
+        // Ямар табаас нээсэн, тэр нь идэвхтэй хэвээр (бөхийн хэсэгт бөхийн цэс)
+        bottomNavigationBar: const AppNav(),
         body: ListenableBuilder(
           listenable: _page,
           builder: (context, _) {
@@ -88,7 +80,7 @@ class _WrestlerScreenState extends State<WrestlerScreen> {
                     ),
                   ),
                   if (_tab == 0) _Record(data) else _Bio(data),
-                  const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 18), child: DemoNote(top: 0)),
+                  const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 32), child: DemoNote(top: 0)),
                 ],
               ),
             );

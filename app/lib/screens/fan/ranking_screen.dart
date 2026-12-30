@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
@@ -9,6 +10,7 @@ import '../../paged.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import 'rules_sheet.dart';
 import 'wrestler_screen.dart';
@@ -35,7 +37,7 @@ class _Ranking {
     return (asList(r['items'], RankRow.new), page < ((r['pages'] as num?) ?? 0));
   });
 
-  /// Анх, алдааны дараа, эсвэл таб руу хэсэг хугацааны дараа буцаж ирэхэд
+  /// Анх, алдааны дараа, эсвэл түвшин рүү хэсэг хугацааны дараа буцаж ирэхэд
   void open() {
     if (list.busy) return;
     final at = loadedAt;
@@ -47,13 +49,14 @@ class _Ranking {
   }
 }
 
-/// Чансаа (Ranking): эхний гурав тавцан дээр, бусад нь жагсаалтаар
+/// Чансаа (Ranking): эхний гурав тавцан дээр, бусад нь жагсаалтаар. Нүүрнээс, бөхийн амжилтаас нээгдэх дэд хуудас.
 class RankingScreen extends StatefulWidget {
-  final bool active;
+  /// Бөхийн хэсгээс нээсэн бол цэсэнд идэвхтэй харагдах таб
+  final int? bukhTab;
+  const RankingScreen({super.key, this.bukhTab});
 
-  /// Бөхийн амжилтаас нээсэн бол буцах товчтой
-  final VoidCallback? onBack;
-  const RankingScreen({super.key, required this.active, this.onBack});
+  static Future<void> open(BuildContext context, {int? bukhTab}) =>
+      Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => RankingScreen(bukhTab: bukhTab)));
 
   @override
   State<RankingScreen> createState() => _RankingScreenState();
@@ -71,13 +74,7 @@ class _RankingScreenState extends State<RankingScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.active) _now.open();
-  }
-
-  @override
-  void didUpdateWidget(RankingScreen old) {
-    super.didUpdateWidget(old);
-    if (widget.active && !old.active) _now.open();
+    _now.open();
   }
 
   @override
@@ -97,7 +94,15 @@ class _RankingScreenState extends State<RankingScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: lightIcons,
+    child: Scaffold(
+      body: _body(),
+      bottomNavigationBar: AppNav(bukhTab: widget.bukhTab),
+    ),
+  );
+
+  Widget _body() => ColoredBox(
     color: C.blue,
     child: SafeArea(
       bottom: false,
@@ -129,7 +134,7 @@ class _RankingScreenState extends State<RankingScreen> {
             return PagedList(
               key: ValueKey(_tab),
               list: now.list,
-              padding: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.only(bottom: 32),
               side: 20,
               skip: top.length,
               head: [_head(top), const SizedBox(height: 6)],
@@ -160,7 +165,7 @@ class _RankingScreenState extends State<RankingScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               children: [
-                if (widget.onBack != null) IconTap(Ic.back, 'Буцах', widget.onBack!, color: Colors.white),
+                IconTap(Ic.back, 'Буцах', () => Navigator.pop(context), color: Colors.white),
                 Expanded(
                   child: Semantics(
                     header: true,

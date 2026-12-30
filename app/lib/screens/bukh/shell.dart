@@ -40,7 +40,7 @@ class BukhShell extends StatelessWidget {
               ),
             ],
           ),
-          bottomNavigationBar: NavBar(tab: tab, tabs: bukhTabs, onTap: state.goBukhTab),
+          bottomNavigationBar: const AppNav(),
         ),
       ),
     );

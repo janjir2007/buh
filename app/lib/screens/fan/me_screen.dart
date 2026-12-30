@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api.dart';
@@ -10,10 +9,10 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/input_field.dart';
-import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import 'join_screen.dart';
 import 'wrestler_screen.dart';
+import 'wrestlers_screen.dart';
 
 const _settings = [
   ('followedMatch', 'Миний бөх барилдах үед'),
@@ -21,11 +20,10 @@ const _settings = [
   ('newTournament', 'Шинэ тэмцээн зарлахад'),
 ];
 
-/// Миний хуудас (Me)
+/// Миний хуудас (Me): "Би" таб. Зөвхөн нэвтэрсэн хүнд; гарахад Нүүр рүү ([AppState.logout]).
 class MeScreen extends StatefulWidget {
-  const MeScreen({super.key});
-
-  static Future<void> open(BuildContext context) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const MeScreen()));
+  final bool active;
+  const MeScreen({super.key, required this.active});
 
   @override
   State<MeScreen> createState() => _MeScreenState();
@@ -37,7 +35,6 @@ class _MeScreenState extends State<MeScreen> {
 
   /// Тохиргоо солих бүрд нэмэгдэнэ: түүнээс өмнө асуусан хариуг хаяна
   int _version = 0;
-  bool _leaving = false;
 
   Future<Me> _load() async {
     final state = AppScope.read(context), version = _version;
@@ -53,17 +50,6 @@ class _MeScreenState extends State<MeScreen> {
       _on = {for (final (key, _) in _settings) key: asJson(settings)[key] == true};
     }
     return Me(asJson(me));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Гарсан, устгасан, эсвэл нэвтрэлтийн хугацаа дууссан: нээлттэй цонхтой нь хамт хаана
-    if (AppScope.of(context).loggedIn || _leaving) return;
-    _leaving = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-    });
   }
 
   @override
@@ -89,75 +75,61 @@ class _MeScreenState extends State<MeScreen> {
     }
   }
 
-  void _goTab(int tab) {
-    AppScope.read(context).goTab(tab);
-    Navigator.of(context).popUntil((r) => r.isFirst);
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    _page.visible = (ModalRoute.isCurrentOf(context) ?? true) && state.loggedIn;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: lightIcons,
-      child: Scaffold(
-        body: ColoredBox(
-          color: C.blue,
-          child: SafeArea(
-            bottom: false,
-            child: ColoredBox(
-              color: Colors.white,
-              child: ListenableBuilder(
-                listenable: _page,
-                builder: (context, _) {
-                  final me = _page.data;
-                  if (me == null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _head(state, null),
-                        Expanded(
-                          child: _page.error == null ? const LoadingView() : ErrorView(error: _page.error!, onRetry: _page.refresh),
-                        ),
-                        // Хуудас ачаалагдахгүй байсан ч гарч болно
-                        if (_page.error != null) Padding(padding: const EdgeInsets.all(20), child: _logout(state)),
-                      ],
-                    );
-                  }
-                  return RefreshIndicator(
-                    onRefresh: _page.refresh,
-                    child: ListView(padding: EdgeInsets.zero, physics: const AlwaysScrollableScrollPhysics(), children: _content(state, me)),
-                  );
-                },
-              ),
-            ),
+    _page.visible = widget.active && (ModalRoute.isCurrentOf(context) ?? true);
+    return ColoredBox(
+      color: C.blue,
+      child: SafeArea(
+        bottom: false,
+        child: ColoredBox(
+          color: Colors.white,
+          child: ListenableBuilder(
+            listenable: _page,
+            builder: (context, _) {
+              final me = _page.data;
+              if (me == null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _head(state, null),
+                    Expanded(
+                      child: _page.error == null ? const LoadingView() : ErrorView(error: _page.error!, onRetry: _page.refresh),
+                    ),
+                    // Хуудас ачаалагдахгүй байсан ч гарч болно
+                    if (_page.error != null) Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), child: _logout(state)),
+                  ],
+                );
+              }
+              return RefreshIndicator(
+                onRefresh: _page.refresh,
+                child: ListView(padding: EdgeInsets.zero, physics: const AlwaysScrollableScrollPhysics(), children: _content(state, me)),
+              );
+            },
           ),
         ),
-        bottomNavigationBar: NavBar(tab: null, onTap: _goTab),
       ),
     );
   }
 
   Widget _head(AppState state, Me? me) => Container(
     color: C.blue,
-    padding: const EdgeInsets.fromLTRB(8, 8, 20, 22),
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            IconTap(Ic.back, 'Буцах', () => Navigator.pop(context), color: Colors.white),
-            Expanded(
-              child: Text(
-                'Миний хуудас',
-                style: ts(17, weight: w600, color: Colors.white),
-              ),
-            ),
-          ],
+        Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Миний хуудас',
+            style: ts(17, weight: w600, color: Colors.white),
+          ),
         ),
         if (me != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 0, 0),
+            padding: const EdgeInsets.only(top: 6),
             child: Row(
               children: [
                 ExcludeSemantics(
@@ -200,12 +172,12 @@ class _MeScreenState extends State<MeScreen> {
   List<Widget> _content(AppState state, Me me) => [
     _head(state, me),
     Padding(
-      padding: const EdgeInsets.fromLTRB(20, 11, 20, 20),
+      padding: const EdgeInsets.fromLTRB(20, 11, 20, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           StaleLine(_page.error),
-          SectionHead('Миний бөхчүүд', link: 'Бөх нэмэх', onLink: () => _goTab(AppState.wrestlersTab)),
+          SectionHead('Миний бөхчүүд', link: 'Бөх нэмэх', onLink: () => unawaited(WrestlersScreen.open(context))),
           if (state.follows.isEmpty) const NoteBox('Та бөх дагаагүй байна', text: 'Бөхийн хажуугийн "Дагах" товчийг дарна уу.', color: C.paleBlue),
           for (final f in state.follows) _FollowRow(f, key: ValueKey(f.wrestler.id)),
           const SizedBox(height: 20),
@@ -407,7 +379,7 @@ class _DeleteSheetState extends State<_DeleteSheet> {
       _error = null;
     });
     try {
-      // Амжилттай бол MeScreen нээлттэй цонхтой нь хамт хаагдана
+      // Амжилттай бол энэ цонх хаагдаж, Нүүр гарна (AppState.logout)
       await AppScope.read(context).deleteAccount(needed ? _password.text : null);
     } on ApiException catch (e) {
       if (mounted) {

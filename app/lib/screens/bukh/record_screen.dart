@@ -42,14 +42,7 @@ class _RecordScreenState extends State<RecordScreen> {
       value: lightIcons,
       child: Scaffold(
         body: BukhPage('Миний амжилт', _page, onBack: () => Navigator.pop(context), builder: _content),
-        bottomNavigationBar: NavBar(
-          tab: 2,
-          tabs: bukhTabs,
-          onTap: (i) {
-            Navigator.of(context).popUntil((r) => r.isFirst);
-            _state.goBukhTab(i);
-          },
-        ),
+        bottomNavigationBar: const AppNav(bukhTab: 2),
       ),
     );
   }
@@ -63,7 +56,7 @@ class _RecordScreenState extends State<RecordScreen> {
           children: [
             Expanded(
               child: Tap(
-                onTap: () => unawaited(_ranking()),
+                onTap: () => unawaited(RankingScreen.open(context, bukhTab: 2)),
                 color: C.blue,
                 radius: 18,
                 child: _Tile(
@@ -116,15 +109,6 @@ class _RecordScreenState extends State<RecordScreen> {
       ),
     ];
   }
-
-  Future<void> _ranking() => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: lightIcons,
-        child: Scaffold(body: RankingScreen(active: true, onBack: () => Navigator.pop(context))),
-      ),
-    ),
-  );
 }
 
 class _Tile extends StatelessWidget {

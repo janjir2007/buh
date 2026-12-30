@@ -248,7 +248,7 @@ class _Now extends StatelessWidget {
           ),
           if (next.isNotEmpty) _section('Дараа нь', [for (final m in next) PairCard(m)], top: 2),
           if (t.lastResults.isNotEmpty) _section('Дууссан', [for (final m in t.lastResults) ResultCard(m)], top: next.isEmpty ? 2 : 22),
-          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 20), child: DemoNote(top: 8)),
+          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 32), child: DemoNote(top: 8)),
         ],
       ),
     );
@@ -487,7 +487,7 @@ class _Results extends StatelessWidget {
       onRefresh: _refresh,
       child: ListView.builder(
         key: PageStorageKey('round-${t.id}-$r'),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: head.length + done.length + tail.length,
         itemBuilder: (_, i) {
