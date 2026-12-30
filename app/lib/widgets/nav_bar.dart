@@ -132,6 +132,9 @@ class _Item extends StatelessWidget {
   final VoidCallback onTap;
   const _Item(this.tab, {required this.on, required this.onTap});
 
+  /// Нэрийн хоёр талын зай: зэргэлдээ хоёр нэр хэзээ ч шүргэлцэхгүй
+  static const labelGap = 2.5;
+
   @override
   Widget build(BuildContext context) {
     final color = on ? C.ink : C.mute;
@@ -158,13 +161,16 @@ class _Item extends StatelessWidget {
               ),
             const SizedBox(height: 3),
             // 360 өргөнд, том үсэгтэй ч бүтэн багтана
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                tab.label,
-                maxLines: 1,
-                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                style: ts(14, weight: on ? w700 : w500, color: color, height: 1.3),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: labelGap),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  tab.label,
+                  maxLines: 1,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                  style: ts(14, weight: on ? w700 : w500, color: color, height: 1.3),
+                ),
               ),
             ),
           ],

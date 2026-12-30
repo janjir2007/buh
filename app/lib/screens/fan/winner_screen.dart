@@ -55,8 +55,8 @@ class WinnerScreen extends StatelessWidget {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, box) {
-                          // Зураг дизайнд 270. Намхан утсанд бичвэр багтахаар багасна.
-                          final text = 230 * MediaQuery.textScalerOf(context).scale(1);
+                          // Зураг дизайнд 270. Намхан утсанд бичвэр, доод товчны өмнөх зай багтахаар багасна.
+                          final text = 250 * MediaQuery.textScalerOf(context).scale(1);
                           return SingleChildScrollView(
                             padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
                             child: ConstrainedBox(
@@ -117,7 +117,7 @@ class WinnerScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           BigButton(win.last ? 'Тэмцээний дүн' : 'Дараагийн барилдаан', onTap: onNext, color: C.gold, textColor: C.ink, height: 56),
-                          const DemoNote(color: Colors.white),
+                          const DemoNote(color: Colors.white, align: TextAlign.center),
                         ],
                       ),
                     ),

@@ -133,6 +133,16 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('зураг: намхан дэлгэцэд гарчиг үүлэн дээр гарахгүй, өндөрт дизайнаараа доод захаар', (tester) async {
+    for (final (size, y) in [(const Size(360, 640), -0.5), (const Size(390, 844), 1.0)]) {
+      await pumpApp(tester, accountApi(), size: size);
+      await openLogin(tester);
+      final photo = find.byWidgetPredicate((w) => w is Image && w.image is AssetImage && (w.image as AssetImage).assetName.endsWith('steppe.jpg'));
+      expect(tester.widget<Image>(photo.last).alignment, Alignment(0, y));
+      await stop(tester);
+    }
+  });
+
   testWidgets('360 x1.3: бүртгүүлэх, код, сэргээх багтана', (tester) async {
     final api = accountApi();
     await pumpApp(tester, api, size: const Size(360, 640), textScale: 1.3);

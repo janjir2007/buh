@@ -247,6 +247,20 @@ void main() {
     await stop(tester);
   });
 
+  testWidgets('толгой: буцах сум бусад хуудасныхтай нэг шугамд, жишиг мэдээллийн мөр зүүн захад', (tester) async {
+    for (final size in [const Size(390, 844), const Size(360, 640)]) {
+      await pumpApp(tester, rankApi(), size: size);
+      await openTab(tester);
+      expect(tester.getCenter(find.bySemanticsLabel('Буцах')).dx, closeTo(30, 1));
+      expect(tester.getTopLeft(find.text('Чансаа').last).dx, closeTo(54, 1));
+      final note = find.textContaining('Жишиг мэдээлэл');
+      await tester.dragUntilVisible(note, find.byType(ListView).last, const Offset(0, -100));
+      expect(tester.getTopLeft(note).dx, 20);
+      expect(tester.widget<Text>(note).textAlign, TextAlign.start);
+      await stop(tester);
+    }
+  });
+
   testWidgets('намхан дэлгэцийн доод мөрийг нээхэд оноо нь цэсний доор далд үлдэхгүй', (tester) async {
     final api = rankApi();
     api.on('GET /wrestlers/2/points', api.routes['GET /wrestlers/1/points']!);

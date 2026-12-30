@@ -160,12 +160,13 @@ class _RankingScreenState extends State<RankingScreen> {
     final title = ts(28, weight: w800, height: 1.15, em: -0.02, color: Colors.white);
     return Container(
       color: C.blue,
-      padding: EdgeInsets.fromLTRB(16, 12, 16, top.isEmpty ? 18 : 0),
+      padding: EdgeInsets.fromLTRB(0, 14, 0, top.isEmpty ? 18 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            // Сумны хүрэх талбай захдаа ойр: сум нь бусад хуудасныхтай нэг шугамд
+            padding: const EdgeInsets.fromLTRB(6, 0, 20, 0),
             child: Row(
               children: [
                 IconTap(Ic.back, 'Буцах', () => Navigator.pop(context), color: Colors.white),
@@ -208,36 +209,39 @@ class _RankingScreenState extends State<RankingScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final (i, (label, _)) in _tabs.indexed) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Tap(
-                    selected: i == _tab,
-                    onTap: () => _pick(i),
-                    radius: 12,
-                    color: i == _tab ? Colors.white : C.darkBlue,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Center(
-                        child: OneLine(
-                          label,
-                          style: ts(16, weight: w600, color: i == _tab ? C.blue : Colors.white),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                for (final (i, (label, _)) in _tabs.indexed) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Tap(
+                      selected: i == _tab,
+                      onTap: () => _pick(i),
+                      radius: 12,
+                      color: i == _tab ? Colors.white : C.darkBlue,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Center(
+                          child: OneLine(
+                            label,
+                            style: ts(16, weight: w600, color: i == _tab ? C.blue : Colors.white),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
           if (top.isNotEmpty)
             // Тавцан доороос өргөгдөнө: 3, 2, 1-р байр
             ClipRect(
               child: Padding(
-                padding: const EdgeInsets.only(top: 18),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

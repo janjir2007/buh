@@ -400,6 +400,21 @@ void main() {
     }
   });
 
+  testWidgets('зураг 390-д 270, намхан утсанд багасаж, цагаан хайрцаг товчноос зайтай', (tester) async {
+    for (final (size, photo) in [(const Size(390, 844), 270.0), (const Size(360, 640), null)]) {
+      final f = Follows([fol(tengis, before)]);
+      await pumpApp(tester, f.api, token: 't', size: size);
+      f.list = [fol(tengis, after)];
+      await next(tester);
+      final avatar = tester.getSize(find.descendant(of: shown, matching: find.byType(Avatar))).height;
+      expect(avatar, photo ?? inInclusiveRange(150, 200));
+      final box = find.ancestor(of: find.text('Өнөөдөр 4 дэх ялалт'), matching: find.byType(Container)).first;
+      final button = find.ancestor(of: find.text('Дараагийн барилдаан'), matching: find.byType(BigButton));
+      expect(tester.getTopLeft(button).dy - tester.getBottomLeft(box).dy, greaterThanOrEqualTo(14));
+      await stop(tester);
+    }
+  });
+
   testWidgets('360 x1.3: бүгд багтана, товч дарагдана', (tester) async {
     for (final last in [false, true]) {
       final f = Follows([fol(undrakh, before)]);
