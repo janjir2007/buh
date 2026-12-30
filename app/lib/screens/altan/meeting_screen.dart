@@ -231,7 +231,7 @@ class _Head extends StatelessWidget {
   static String _line(MeetingPage m) => switch (m.status) {
     'cancelled' => 'Цуцлагдсан',
     'live' || 'done' when m.winner != null =>
-      m.isLive && !m.allDone ? '${m.winner!.shortName} хожлоо. Үлдсэн барилдаан үргэлжилнэ.' : '${m.winner!.shortName} хожлоо',
+      m.isLive && !m.allDone ? altanWonEarly(m.winner!.shortName) : '${m.winner!.shortName} хожлоо',
     _ => 'Түрүүлж ${m.winningScore} давсан баг хожно',
   };
 
