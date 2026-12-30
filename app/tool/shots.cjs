@@ -9,8 +9,7 @@ const ADMIN = path.join(__dirname, "..", "..", "admin");
 const BACKEND = path.join(__dirname, "..", "..", "backend");
 const ROOT = path.join(__dirname, "..", "build", "web");
 const OUT = path.join(__dirname, "..", "screenshots");
-const REF = path.join(__dirname, "..", "..", "reference", "screens");
-const REFS = { 1: "fan-1-home-live-results-wrestlers", 2: "fan-2-profile-winner-ranking-login", 3: "fan-3-rules-bio-quiethome-mypage", 4: "bukh-1-tournamentday-signup-record-info", 5: "bukh-2-title-join-won-home" };
+const REF = path.join(__dirname, "..", "..", "reference", "v2", "screens"); // git-д ороогүй: байхгүй бол зэрэгцүүлэхгүй
 const BUILT_API = "http://localhost:4411"; // flutter build web-ийн API_URL
 const SIZES = [[390, 844], [360, 640]];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".ttf": "font/ttf" };
@@ -106,10 +105,28 @@ async function run(slot, scenario, { staff = false } = {}) {
         await page.goto(WEB);
         await page.locator("flt-semantics-placeholder").waitFor({ state: "attached", timeout: 60_000 });
         await page.evaluate(() => document.querySelector("flt-semantics-placeholder").click());
-        await button(page, /^(Чансаа|Тэмцээн)$/).waitFor(); // үзэгчийн эсвэл бөхийн хэсэг
+        await button(page, /^(Барилдаан|Тэмцээн)$/).waitFor(); // үзэгчийн эсвэл бөхийн хэсэг
         await wait(1200);
       }),
       tap: (name, exact) => each(({ page }) => button(page, name, exact).click()),
+      // Нүүрний Бөхчүүд, Чансаа товч: намхан дэлгэцэнд доод цэсний доор байвал гүйлгэнэ
+      link: (name) => each(async ({ page, width, height }) => {
+        const link = button(page, name);
+        for (let i = 0; i < 12; i++) {
+          const box = await link.boundingBox({ timeout: 1000 }).catch(() => null);
+          if (box && box.y > 40 && box.y + box.height < height - 115) break;
+          await page.mouse.move(width / 2, height / 2);
+          await page.mouse.wheel(0, 80);
+          await wait(250);
+        }
+        await link.click();
+      }),
+      // Хуудасны эхэнд
+      top: () => each(async ({ page, width, height }) => {
+        await page.mouse.move(width / 2, height / 2);
+        await page.mouse.wheel(0, -20000);
+        await wait(500);
+      }),
       // rest: доош нь гүйлгэсэн зургийг бас авна
       shot: (name, { rest = false } = {}) => each(async ({ page, width, height }) => {
         await page.mouse.move(2, 60); // hover өнгө орохгүй
@@ -152,8 +169,8 @@ async function run(slot, scenario, { staff = false } = {}) {
         await ctx.tap("Нэвтрэх");
         if (phone === "88110000") return each(({ page }) => button(page, "Тэмцээн").waitFor()); // бөх: шууд бөхийн хэсэг
         await each(({ page }) => button(page, "Бөх нэмэх").waitFor());
-        await ctx.tap("Буцах");
-        await each(({ page }) => button(page, "Миний хуудас").waitFor());
+        await ctx.tap("Нүүр");
+        await each(({ page }) => button(page, "Чансаа").waitFor());
       },
       offline: (on) => each(({ context }) => context.setOffline(on)),
       block: () => each(({ page }) => page.route(`${API}/**`, (r) => r.abort())),
@@ -183,13 +200,15 @@ async function run(slot, scenario, { staff = false } = {}) {
           await db.Tournament.update({ date: day.toISOString().slice(0, 10), finishedAt: day }, { where: { id: ${Number(id)} } });`);
         if ((await home()).state !== "quiet") throw new Error("Тэмцээнгүй өдөр болсонгүй");
       },
-      // Зүүн нь дизайн (reference/screens/fan-<sheet>, баганын дугаараар), баруун нь апп
-      compare: async (name, sheet, column) => {
+      // Зүүн нь дизайн (reference/v2/screens/<design>.jpg), баруун нь апп
+      compare: async (name, design) => {
+        const ref = path.join(REF, `${design}.jpg`);
+        if (!fs.existsSync(ref)) return;
         const context = await browser.newContext({ viewport: { width: 800, height: 844 } });
         const page = await context.newPage();
         const data = (f, type) => `data:image/${type};base64,${fs.readFileSync(f).toString("base64")}`;
-        await page.setContent(`<body style="margin:0;display:flex;gap:20px;background:#777">
-          <div style="width:390px;height:844px;background:url(${data(path.join(REF, `${REFS[sheet]}.png`), "webp")}) -${12 + column * 402}px -24px"></div>
+        await page.setContent(`<body style="margin:0;display:flex;gap:20px;background:#777;align-items:flex-start">
+          <img style="width:390px" src="${data(ref, "jpeg")}">
           <img style="width:390px;height:844px" src="${data(path.join(OUT, `390x844-${name}.png`), "png")}"></body>`);
         await wait(200);
         await page.screenshot({ path: path.join(OUT, `compare-${name}.png`) });

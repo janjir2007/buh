@@ -57,7 +57,7 @@ flutter analyze
 flutter test
 ```
 
-Дэлгэц бүрийн төлвүүдийн зураг (390x844, 360x640), дизайнтай зэрэгцүүлсэн `compare-*.png` → `screenshots/` (git-д орохгүй). `admin/`-д `npm install`, `npx playwright install chromium` хийсэн, `reference/` байх ёстой. Хэсэг бүр өөрийн `buh_test_e2e_1N` сантай, `buh`-д хүрэхгүй:
+Дэлгэц бүрийн төлвүүдийн зураг (390x844, 360x640), дизайнтай зэрэгцүүлсэн `compare-*.png` → `screenshots/` (git-д орохгүй). `admin/`-д `npm install`, `npx playwright install chromium` хийсэн, `reference/v2/screens` байвал л зэрэгцүүлнэ. Хэсэг бүр өөрийн `buh_test_e2e_1N` сантай, `buh`-д хүрэхгүй:
 
 ```
 flutter build web --debug --no-web-resources-cdn --dart-define=API_URL=http://localhost:4411
