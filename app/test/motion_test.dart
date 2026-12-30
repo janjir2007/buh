@@ -80,8 +80,8 @@ void main() {
     await stop(tester);
   });
 
-  testWidgets('Нүүр: доорх хэсгүүд дараалан; гүйлгээд буцахад, шинэчлэхэд хөдлөхгүй', (tester) async {
-    await pumpApp(tester, FakeApi(home()), motion: true, settle: false);
+  testWidgets('Нүүр 360x640: доорх хэсгүүд дараалан; гүйлгээд буцахад, шинэчлэхэд хөдлөхгүй', (tester) async {
+    await pumpApp(tester, FakeApi(home()), size: const Size(360, 640), motion: true, settle: false);
     final name = find.text('Сүүлийн түрүү бөх');
     await until(tester, name);
     final start = tester.getTopLeft(name).dy;
@@ -89,10 +89,13 @@ void main() {
     await tester.pump(second);
     final end = tester.getTopLeft(name);
     expect(start - end.dy, closeTo(22, 1));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    // Чирэхгүй: ирмэг дээр дэлгэц сунаж буцдаг нь (Android) хэмжилтэд орно
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    expect(scroll.maxScrollExtent, greaterThan(0));
+    scroll.jumpTo(scroll.maxScrollExtent);
     await tester.pump(second);
-    await tester.drag(find.byType(ListView).first, const Offset(0, 600));
-    await tester.pump(second);
+    scroll.jumpTo(0);
+    await tester.pump();
     expect(await places(tester, name, 3), {end});
     await stop(tester);
   });
