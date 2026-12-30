@@ -162,7 +162,7 @@ async function run(slot, scenario, { staff = false } = {}) {
       // Demo хэрэглэгчээр апп дотроос нэвтэрнэ (нууц үг нь санамсаргүй, зөвхөн энэ ажиллуулалтад)
       login: async (phone) => {
         await ctx.open();
-        await ctx.tap("Нэвтрэх");
+        await ctx.tap("Би");
         await wait(600);
         await ctx.type("Утасны дугаар", phone);
         await ctx.type("Нууц үг", demoPassword);

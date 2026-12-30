@@ -193,7 +193,7 @@ const PARTS = {
     await compare("45-wrestler-bio", "WrestlerBio");
   }],
 
-  ranking: [13, async ({ open, tap, link, shot, each, wait, block, hang, unblock, offline, reply, compare }) => {
+  ranking: [13, async ({ open, tap, link, top, shot, each, wait, block, hang, unblock, offline, reply, compare }) => {
     const ranking = async () => {
       await open();
       await link("Чансаа");
@@ -209,6 +209,7 @@ const PARTS = {
     await each(({ page }) => page.getByRole("button", { name: /^6\s/ }).first().click());
     await wait(500);
     await shot("52-ranking-history-no-internet");
+    await top(); // нээсэн мөр рүү гүйлгэсэн байж болно
     await tap("Онооны дүрэм");
     await wait(500);
     await shot("53-rules-no-internet");
@@ -269,7 +270,7 @@ const PARTS = {
   account: [15, async ({ open, tap, shot, each, wait, type, bottom }) => {
     await open();
     // Хэмжээ бүр өөрийн дугаараар бүртгүүлнэ
-    await tap("Нэвтрэх");
+    await tap("Би"); // зочин: нэвтрэх
     await wait(600);
     await tap("Бүртгүүлэх");
     await wait(300);
@@ -315,7 +316,7 @@ const PARTS = {
     await bottom();
     await tap("Гарах");
     await wait(500);
-    await tap("Нэвтрэх");
+    await tap("Би"); // зочин: нэвтрэх
     await wait(500);
     await tap("Нууц үг мартсан?");
     await type("Утасны дугаар", "88110001");
