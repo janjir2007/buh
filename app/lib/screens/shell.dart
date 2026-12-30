@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/icons.dart';
 import '../widgets/nav_bar.dart';
+import 'altan/altan_screen.dart';
 import 'fan/home_screen.dart';
 import 'fan/matches_screen.dart';
 import 'fan/me_screen.dart';
@@ -56,7 +57,7 @@ class _ShellState extends State<Shell> {
               for (final (i, page) in [
                 SafeArea(bottom: false, child: HomeScreen(_home)),
                 MatchesScreen(_home, active: front && matches),
-                const SoonScreen('Алтан цом', Ic.cup),
+                AltanScreen(active: front && state.tab == AppState.cupTab),
                 const SoonScreen('Тасалбар', Ic.ticket),
                 // Хүн бүрд шинээр: өмнөх хүний мэдээлэл үлдэхгүй
                 if (state.loggedIn) MeScreen(key: ValueKey(state.api.token), active: state.tab == AppState.meTab) else const SizedBox.shrink(),

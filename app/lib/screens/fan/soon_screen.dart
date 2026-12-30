@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 
-/// Алтан цом, Тасалбар: дараагийн алхмуудад бүтээх хүртэлх түр хуудас. Зохиомол мэдээлэл харуулахгүй.
+/// Тасалбар: дараагийн алхамд бүтээх хүртэлх түр хуудас. Зохиомол мэдээлэл харуулахгүй.
 class SoonScreen extends StatelessWidget {
   final String title;
   final Ic icon;
