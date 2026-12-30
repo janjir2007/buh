@@ -105,7 +105,7 @@ void main() {
   testWidgets('нэвтэрмэгц, шинээр дагамагц хуучин ялалт гарахгүй', (tester) async {
     final f = Follows([fol(tengis, after)]);
     await pumpApp(tester, f.api);
-    await tester.tap(find.bySemanticsLabel('Нэвтрэх'));
+    await tester.tap(meTab);
     await tester.pumpAndSettle();
     await tester.enterText(field('Утасны дугаар'), '88110001');
     await tester.enterText(field('Нууц үг'), 'password-1');
@@ -240,7 +240,7 @@ void main() {
   testWidgets('"Би бөх" дээр гарахгүй, дээр нь цонх нээлттэй байсан ч; гармагц гарна', (tester) async {
     final f = Follows([fol(tengis, before)]);
     await pumpApp(tester, f.api, token: 't');
-    await tester.tap(find.bySemanticsLabel('Миний хуудас'));
+    await tester.tap(meTab);
     await tester.pumpAndSettle();
     await tap(tester, 'Би бөх');
     f.list = [fol(tengis, after)];

@@ -7,7 +7,6 @@ import '../theme.dart';
 /// thin: v2-ын нимгэн зураастай дүрс. `{f}` нь [AppIcon.fill]-ээр будагдах хэсэг.
 enum Ic {
   search('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'),
-  account('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M5.8 19c1-3 3.4-4 6.2-4s5.2 1 6.2 4"/>'),
   chevron('<path d="M9 5l7 7-7 7"/>'),
   down('<path d="M6 9l6 6 6-6"/>'),
   plus('<path d="M12 5v14M5 12h14"/>'),

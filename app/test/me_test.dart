@@ -32,7 +32,7 @@ FakeApi meApi({Json extra = const {}, List<Json>? follows}) => accountApi()
   );
 
 Future<void> openMe(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsLabel('Миний хуудас'));
+  await tester.tap(meTab);
   await tester.pumpAndSettle();
 }
 
@@ -100,7 +100,7 @@ void main() {
       return const Reply(500, {'message': 'Серверийн алдаа.'});
     });
     final state = await pumpApp(tester, api, token: 't');
-    await tester.tap(find.bySemanticsLabel('Миний хуудас'));
+    await tester.tap(meTab);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Ачаалж байна…'), findsOneWidget);

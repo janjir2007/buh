@@ -5,6 +5,7 @@ import 'package:buh_app/api.dart';
 import 'package:buh_app/main.dart';
 import 'package:buh_app/screens/fan/home_screen.dart';
 import 'package:buh_app/state.dart';
+import 'package:buh_app/widgets/nav_bar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -180,3 +181,6 @@ Future<void> openPage(WidgetTester tester, String label, {bool settle = true}) a
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
+
+/// Доод цэсний "Би": нэвтэрсэн бол миний хуудас, зочин бол нэвтрэх
+final meTab = find.descendant(of: find.byType(NavBar), matching: find.text('Би'));

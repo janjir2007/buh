@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:buh_app/widgets/ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,7 +15,56 @@ final states = {
   'түрүү бөх': live(finalWinner: tengis),
 };
 
+/// Бүх элементийг дээрээс доош, дэлгэцээс гадуур ч
+List<String> order(WidgetTester tester, List<String> texts) {
+  final found = [for (final t in texts) (tester.getTopLeft(find.text(t, skipOffstage: false).first).dy, t)]..sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final f in found) f.$2];
+}
+
 void main() {
+  group('v2 бүтэц', () {
+    for (final (name, live, texts, gone) in [
+      (
+        'тэмцээнтэй',
+        true,
+        ['Монгол бөх', 'Тэнгэрийн цом 2026', 'Бөхчүүд', 'Сүүлийн дүн', 'Миний дагадаг бөх', 'Бөхийн 3 энгийн дүрэм'],
+        ['Удахгүй', 'Хаврын цом', 'Тасалбар авах'],
+      ),
+      (
+        'тэмцээнгүй',
+        false,
+        ['Монгол бөх', 'Өвлийн баярын барилдаан', 'Бөхчүүд', 'Сүүлийн түрүү бөх', 'Бөхийн 3 энгийн дүрэм'],
+        ['Шилдэг 3 бөх', 'Тасалбар авах'],
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final api = FakeApi(home(live: live ? states['барилдаж байна'] : null))
+          ..on(
+            'GET /me/follows',
+            (_) => [
+              {
+                ...tengis,
+                'now': {'state': 'advanced', 'round': 5, 'wins': 4, 'tournamentId': 1, 'onlyToday': true},
+              },
+            ],
+          );
+        // Өндөр дэлгэц: бүгд зэрэг зурагдана
+        await pumpApp(tester, api, token: 't', size: const Size(390, 1600));
+        expect(order(tester, texts), texts);
+        for (final t in gone) {
+          expect(find.text(t, skipOffstage: false), findsNothing, reason: t);
+        }
+        for (final icon in ['Бөх хайх', 'Миний хуудас', 'Нэвтрэх']) {
+          expect(find.bySemanticsLabel(icon), findsNothing, reason: icon);
+        }
+        final boxes = [for (final t in ['Бөхчүүд', 'Чансаа']) tester.getRect(find.ancestor(of: find.text(t), matching: find.byType(Tap)).first)];
+        expect([for (final b in boxes) b.height], [76, 76]);
+        expect(boxes[1].left - boxes[0].right, 10);
+        await stop(tester);
+      });
+    }
+  });
+
   group('амьд тэмцээн', () {
     testWidgets('барилдаж байна', (tester) async {
       await pumpApp(tester, FakeApi(home(live: states['барилдаж байна'])));
@@ -127,8 +177,7 @@ void main() {
       '12',
       'Надад сануулаарай',
       'Сүүлийн түрүү бөх',
-      'Шилдэг 3 бөх',
-      '4300 оноо',
+      'Тэнгэрийн цом 2026',
     ]) {
       await seek(tester, text);
       expect(find.text(text), findsOneWidget, reason: text);
@@ -143,9 +192,8 @@ void main() {
     await stop(tester);
   });
 
-  testWidgets('шинэ жил: чансааны оныг хэлнэ; товлосон тэмцээнгүй', (tester) async {
+  testWidgets('товлосон тэмцээнгүй', (tester) async {
     await pumpApp(tester, FakeApi(home(upcoming: [], currentYear: 2027)));
-    expect(find.text('Шилдэг 3 бөх, 2026 он'), findsOneWidget);
     expect(find.text('Дараагийн тэмцээн хараахан товлогдоогүй байна'), findsOneWidget);
     expect(find.text('Надад сануулаарай'), findsNothing);
     await stop(tester);
@@ -425,13 +473,12 @@ void main() {
       await oneLine('О.Ундрахбилэг');
       await stop(tester);
       await pumpApp(tester, FakeApi(home()), size: const Size(360, 640), textScale: 1.3);
-      await tester.scrollUntilVisible(find.text('Г.Сүлдбаатар'), 200, scrollable: find.byType(Scrollable).first);
-      await oneLine('Г.Сүлдбаатар');
+      await oneLine('Д.Тэнгисболд');
       await stop(tester);
     });
     testWidgets('нэвтрэх 360 x1.3', (tester) async {
       await pumpApp(tester, FakeApi(home()), size: const Size(360, 640), textScale: 1.3);
-      await tester.tap(find.bySemanticsLabel('Нэвтрэх'));
+      await tester.tap(meTab);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Нэвтрэх').last);
       await tester.tap(find.text('Нэвтрэх').last);

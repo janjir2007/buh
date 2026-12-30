@@ -10,14 +10,13 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/matches.dart';
-import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import 'ranking_screen.dart';
 import 'wrestler_screen.dart';
 import 'wrestlers_screen.dart';
 
-/// Нүүр. Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
+/// Нүүр (reference/v2). Тэмцээнтэй өдөр (Main), тэмцээнгүй өдөр (HomeQuiet): аль нь болохыг backend шийднэ.
 class HomeScreen extends StatelessWidget {
   final Poller<HomeData> home;
   const HomeScreen(this.home, {super.key});
@@ -64,35 +63,14 @@ class HomeScreen extends StatelessWidget {
       LiveCard(t, followed: state.follows.map((f) => f.wrestler.id).toSet()),
       const SizedBox(height: 14),
       const HomeLinks(),
-      const SizedBox(height: 14),
-      const _RulesButton(color: C.paleGold),
       if (t.lastResults.isNotEmpty) ...[
         const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
         SectionHead('Сүүлийн дүн', link: 'Бүх дүн', onLink: () => state.goMatches(results: true)),
         for (final m in t.lastResults) Padding(padding: const EdgeInsets.only(top: 10), child: ResultCard(m)),
       ],
       if (mine.isNotEmpty) ...[const SizedBox(height: 18), const SectionHead('Миний дагадаг бөх'), for (final f in mine) _FollowedRow(f)],
-      if (data.upcoming.isNotEmpty) ...[
-        const SizedBox(height: 18),
-        const SectionHead('Удахгүй'),
-        for (final (i, u) in data.upcoming.indexed)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              border: i < data.upcoming.length - 1 ? const Border(bottom: BorderSide(color: C.line)) : null,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(u.name, style: ts(17, weight: w600)),
-                ),
-                const SizedBox(width: 12),
-                Text(shortDate(u.date), style: ts(15, color: C.mute, height: 1.64)),
-              ],
-            ),
-          ),
-      ],
+      const SizedBox(height: 18),
+      const _RulesButton(),
       const DemoNote(),
     ];
   }
@@ -132,24 +110,8 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ],
-      if (data.top.isNotEmpty) ...[
-        const SizedBox(height: 10), // холбоос 48 өндөр (дизайнд 44)
-        SectionHead(
-          // Шинэ жилийн оноо хараахан байхгүй бол аль жилийнх болохыг хэлнэ
-          data.rankingYear == data.currentYear ? 'Шилдэг 3 бөх' : 'Шилдэг 3 бөх, ${data.rankingYear} он',
-          link: 'Чансаа',
-          onLink: () => unawaited(RankingScreen.open(context)),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, r) in data.top.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: _TopWrestler(r))],
-          ],
-        ),
-      ],
       const SizedBox(height: 20),
-      const _RulesButton(color: C.paleBlue),
+      const _RulesButton(),
       const DemoNote(top: 14),
     ];
   }
@@ -159,35 +121,13 @@ class _Header extends StatelessWidget {
   const _Header();
 
   @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text('Монгол бөх', style: ts(26, weight: w800, height: 1.15, em: -0.02)),
-            ),
-          ),
-          _icon(Ic.search, 'Бөх хайх', () => unawaited(WrestlersScreen.open(context))),
-          Transform.translate(
-            offset: const Offset(12, 0),
-            child: _icon(Ic.account, state.loggedIn ? 'Миний хуудас' : 'Нэвтрэх', () => unawaited(openFanTab(context, AppState.meTab))),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _icon(Ic icon, String label, VoidCallback onTap) => Transform.translate(
-    offset: icon == Ic.search ? const Offset(12, 0) : Offset.zero,
-    child: Tap(
-      onTap: onTap,
-      radius: 24,
-      label: label,
-      child: SizedBox(width: 48, height: 48, child: Center(child: AppIcon(icon))),
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 48),
+    margin: const EdgeInsets.only(bottom: 8),
+    alignment: Alignment.centerLeft,
+    child: Semantics(
+      header: true,
+      child: Text('Монгол бөх', style: ts(26, weight: w800, height: 1.15, em: -0.02)),
     ),
   );
 }
@@ -379,48 +319,6 @@ class _DaysLeft extends StatelessWidget {
   );
 }
 
-class _TopWrestler extends StatelessWidget {
-  final RankRow row;
-  const _TopWrestler(this.row);
-
-  @override
-  Widget build(BuildContext context) => Tap(
-    onTap: () => WrestlerScreen.open(context, row.wrestler),
-    child: Column(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Avatar(row.wrestler, size: 72),
-            Positioned(
-              left: -4,
-              top: -4,
-              child: Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: row.rank == 1 ? C.gold : C.blue),
-                child: Text(
-                  '${row.rank}',
-                  textScaler: TextScaler.noScaling,
-                  style: ts(15, weight: w700, color: row.rank == 1 ? C.ink : Colors.white, height: 1),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        OneLine(row.wrestler.name, style: ts(15, weight: w700, height: 1.3)),
-        Text(
-          '${row.total} оноо',
-          textAlign: TextAlign.center,
-          style: ts(15, color: C.mute),
-        ),
-      ],
-    ),
-  );
-}
-
 class _FollowedRow extends StatelessWidget {
   final Followed f;
   const _FollowedRow(this.f);
@@ -460,13 +358,12 @@ class _FollowedRow extends StatelessWidget {
 }
 
 class _RulesButton extends StatelessWidget {
-  final Color color;
-  const _RulesButton({required this.color});
+  const _RulesButton();
 
   @override
   Widget build(BuildContext context) => Tap(
     onTap: () => unawaited(showSheet(context, title: 'Бөхийн 3 энгийн дүрэм', child: const _Rules(), button: 'Ойлголоо')),
-    color: color,
+    color: C.paleBlue,
     radius: 16,
     child: Container(
       constraints: const BoxConstraints(minHeight: 58),
