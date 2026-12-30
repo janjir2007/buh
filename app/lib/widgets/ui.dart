@@ -367,32 +367,30 @@ class StaleLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return AnimatedSize(
-      duration: still ? Duration.zero : const Duration(milliseconds: 200),
-      alignment: Alignment.topCenter,
-      child: error == null
-          ? const SizedBox(width: double.infinity)
-          : Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const AppIcon(Ic.offline, size: 18, color: C.error),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        error!.offline ? 'Интернэт алга' : 'Шинэчилж чадсангүй',
-                        style: ts(15, weight: w600, color: C.error, height: 1.3),
-                      ),
+    final line = error == null
+        ? const SizedBox(width: double.infinity)
+        : Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const AppIcon(Ic.offline, size: 18, color: C.error),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      error!.offline ? 'Интернэт алга' : 'Шинэчилж чадсангүй',
+                      style: ts(15, weight: w600, color: C.error, height: 1.3),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-    );
+          );
+    // Хугацаагүй AnimatedSize нь зурж байх дундаа алдаа өгдөг: Reduce motion үед огт хэрэглэхгүй
+    if (MediaQuery.disableAnimationsOf(context)) return line;
+    return AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: line);
   }
 }
 

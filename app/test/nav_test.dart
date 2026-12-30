@@ -194,6 +194,21 @@ void main() {
   }
 
   group('хөдөлгөөн', () {
+    testWidgets('"Интернэт алга" мөр хөдөлгөөнтэй, хөдөлгөөнгүй аль алинд нь гарч, арилна', (tester) async {
+      for (final motion in [true, false]) {
+        final api = FakeApi(home(live: live(live: [onNow])));
+        await pumpApp(tester, api, motion: motion);
+        for (final offline in [true, false]) {
+          api.offline = offline;
+          await tester.pump(const Duration(seconds: 6));
+          await tester.pumpAndSettle();
+          expect(find.text('Интернэт алга'), offline ? findsOneWidget : findsNothing);
+          expect(tester.takeException(), isNull);
+        }
+        await stop(tester);
+      }
+    });
+
     final band = find.descendant(of: find.byType(Shine), matching: find.byType(Transform));
 
     testWidgets('цом 5 секунд тутам нэг гялбана', (tester) async {
