@@ -195,6 +195,8 @@ class ScoreBoard extends StatelessWidget {
       Expanded(
         flex: 110,
         child: Semantics(
+          // Хажуугийн бичвэртэй нийлэхгүй, тусдаа уншигдана
+          container: true,
           label: instead ?? '${m.home.name} ${m.homeScore}, ${m.away.name} ${m.awayScore}',
           excludeSemantics: true,
           child: Pop(
