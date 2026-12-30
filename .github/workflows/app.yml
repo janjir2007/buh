@@ -68,7 +68,10 @@ jobs:
       - name: flutter build apk --debug
         id: apk
         if: ${{ !cancelled() && steps.pub.outcome == 'success' }}
-        run: flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/apk.txt"
+        env:
+          # Серверийн хаяг: repository variable. Хоосон бол апп-ын өөрийнх нь анхны утга.
+          API_URL: ${{ vars.API_URL }}
+        run: flutter build apk --debug ${API_URL:+"--dart-define=API_URL=$API_URL"} 2>&1 | tee "$RUNNER_TEMP/apk.txt"
 
       # Үр дүнг ажиллагааны хуудсанд товч харуулна
       - name: Дүн
