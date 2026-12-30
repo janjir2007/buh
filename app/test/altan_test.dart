@@ -246,6 +246,8 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(api.count('GET /altan'), quiet + 1);
       state.goTab(AppState.homeTab);
+      // Таб солигдсоныг эхлээд зурна: pump(хугацаа) нь цагийг зурахаас өмнө урагшлуулдаг
+      await tester.pump();
       await tester.pump(const Duration(minutes: 2));
       expect(api.count('GET /altan'), quiet + 1);
       await stop(tester);
@@ -276,7 +278,9 @@ void main() {
       final api = altanApi(data)..on('GET /altan', (_) => data);
       await pumpApp(tester, api);
       await openCup(tester);
-      expect((text('1'), text('2'), text('3')), (findsOneWidget, findsOneWidget, findsOneWidget));
+      expect(text('1'), findsOneWidget);
+      expect(text('2'), findsOneWidget);
+      expect(text('3'), findsOneWidget);
       expect(text('–'), findsNothing, reason: 'нэг баг ч гэсэн барилдсан бол серверийн байр');
       expect(text('3 хожил'), findsOneWidget);
       final line = text('Дээрх 2 баг шигшээд гарна');
@@ -296,7 +300,7 @@ void main() {
       await pumpApp(tester, api);
       await openCup(tester);
       expect(find.byType(LiveMeetingCard, skipOffstage: false), findsNWidgets(2));
-      final buttons = tester.widgetList<BigButton>(find.byType(BigButton, skipOffstage: false)).toList();
+      final buttons = tester.widgetList<BigButton>(find.descendant(of: find.byType(LiveMeetingCard, skipOffstage: false), matching: find.byType(BigButton, skipOffstage: false), skipOffstage: false)).toList();
       expect([for (final b in buttons) b.color], [C.red, C.white]);
       expect(find.bySemanticsLabel('Хөх салхи баг 9, Алтан тал баг 6'), findsOneWidget);
       await press(tester, text('Барилдааныг үзэх').at(1));
@@ -332,7 +336,8 @@ void main() {
       await openCup(tester);
       expect(text('2-р тойрог, 1-р сарын 17, 01:30 цагт'), findsOneWidget);
       expect(text('Финал, 12-р сарын 20'), findsOneWidget);
-      expect((text('16'), text('9')), (findsOneWidget, findsOneWidget));
+      expect(text('16'), findsOneWidget);
+      expect(text('9'), findsOneWidget);
       await press(tester, text('Финал, 12-р сарын 20'));
       expect(text('Хөх салхи хожлоо'), findsOneWidget);
       await stop(tester);
@@ -363,7 +368,8 @@ void main() {
       api.offline = true;
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
-      expect((text('Интернэт алга'), text('Багуудын байр')), (findsOneWidget, findsOneWidget));
+      expect(text('Интернэт алга'), findsOneWidget);
+      expect(text('Багуудын байр'), findsOneWidget);
       await stop(tester);
     });
 
@@ -386,7 +392,8 @@ void main() {
       expect(text('Ж.Хасбаатар'), findsOneWidget);
       expect(tester.widgetList<Avatar>(find.byType(Avatar)).where((a) => a.faded).single.wrestler!.name, 'Ж.Хасбаатар');
       await press(tester, text('6').last);
-      expect((text('Ж.Хасбаатар'), text('Солигдсон')), (findsNothing, findsNothing));
+      expect(text('Ж.Хасбаатар'), findsNothing);
+      expect(text('Солигдсон'), findsNothing);
       expect(text('4'), findsOneWidget);
       final asked = api.count('GET /altan/meetings/5');
       await tester.pump(const Duration(seconds: 6));
@@ -415,11 +422,13 @@ void main() {
       data = {...data, 'homeScore': 16, 'awayScore': 9, 'doneBouts': 25};
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
-      expect((text('Бүх барилдаан дууслаа'), text('Хөх салхи хожлоо')), (findsOneWidget, findsOneWidget));
+      expect(text('Бүх барилдаан дууслаа'), findsOneWidget);
+      expect(text('Хөх салхи хожлоо'), findsOneWidget);
       data = {...data, 'status': 'done'};
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
-      expect((text('Бүх барилдаан дууслаа'), text('Хэн хэдийг давсан бэ?')), (findsNothing, findsOneWidget));
+      expect(text('Бүх барилдаан дууслаа'), findsNothing);
+      expect(text('Хэн хэдийг давсан бэ?'), findsOneWidget);
       await stop(tester);
     });
 
@@ -429,17 +438,20 @@ void main() {
       expect(text('14:00'), findsOneWidget);
       expect(text('2-р тойрог, 1-р сарын 9, Туршилтын танхим'), findsOneWidget);
       expect(text('Уулзалт хараахан эхлээгүй байна'), findsOneWidget);
-      expect((text('0'), text('Хэн хэдийг давсан бэ?')), (findsNothing, findsNothing));
+      expect(text('0'), findsNothing);
+      expect(text('Хэн хэдийг давсан бэ?'), findsNothing);
       data = page(a: 0, b: 0, done: 0, home: [fighter(monhon, 0)], away: [fighter(burged, 0)]);
       await tester.pump(const Duration(seconds: 31));
       await tester.pumpAndSettle();
-      expect((text('14:00'), text('Эхний барилдаан удахгүй эхэлнэ')), (findsNothing, findsOneWidget));
+      expect(text('14:00'), findsNothing);
+      expect(text('Эхний барилдаан удахгүй эхэлнэ'), findsOneWidget);
       await stop(tester);
     });
 
     testWidgets('зөвхөн эцсийн оноотой: бөхийн жагсаалтгүй', (tester) async {
       await openMeeting(tester, () => page(status: 'done', a: 17, b: 8, winner: 1, resultOnly: true, done: 0, home: [], away: []));
-      expect((text('17'), text('8')), (findsOneWidget, findsOneWidget));
+      expect(text('17'), findsOneWidget);
+      expect(text('8'), findsOneWidget);
       expect(text('Зөвхөн эцсийн оноо бүртгэгдсэн'), findsOneWidget);
       expect(text('Хэн хэдийг давсан бэ?'), findsNothing);
       await stop(tester);
@@ -447,7 +459,9 @@ void main() {
 
     testWidgets('цуцалсан: оноогүй', (tester) async {
       await openMeeting(tester, () => page(status: 'cancelled', a: 0, b: 0, done: 0, home: [], away: []));
-      expect((text('Уулзалт цуцлагдсан'), text('Цуцлагдсан'), text('0')), (findsOneWidget, findsOneWidget, findsNothing));
+      expect(text('Уулзалт цуцлагдсан'), findsOneWidget);
+      expect(text('Цуцлагдсан'), findsOneWidget);
+      expect(text('0'), findsNothing);
       await stop(tester);
     });
 
@@ -456,14 +470,16 @@ void main() {
       final state = await pumpApp(tester, api);
       unawaited(state.navigatorKey.currentState!.push(StillRoute(const MeetingScreen(5))));
       await tester.pumpAndSettle();
-      expect((text('Уулзалт олдсонгүй.'), find.bySemanticsLabel('Буцах')), (findsOneWidget, findsOneWidget));
+      expect(text('Уулзалт олдсонгүй.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Буцах'), findsOneWidget);
       api.on('GET /altan/meetings/5', (_) => page());
       await press(tester, text('Дахин оролдох'));
       expect(text('Хэн хэдийг давсан бэ?'), findsOneWidget);
       api.offline = true;
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
-      expect((text('Интернэт алга'), text('Хэн хэдийг давсан бэ?')), (findsOneWidget, findsOneWidget));
+      expect(text('Интернэт алга'), findsOneWidget);
+      expect(text('Хэн хэдийг давсан бэ?'), findsOneWidget);
       await stop(tester);
     });
   });
@@ -515,12 +531,13 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(said, findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1200));
-      expect((said, text('Одоо барилдаж байна')), (findsNothing, findsOneWidget));
+      expect(said, findsNothing);
+      expect(text('Одоо барилдаж байна'), findsOneWidget);
 
       // Шинэчлэлт, баг солих, гүйлгэх
       final scroll = tester.state<ScrollableState>(find.byType(Scrollable).last).position;
       for (var i = 0; i < 12; i++) {
-        if (i == 3) await tester.tap(find.descendant(of: find.byType(Tap), matching: text('9')).last);
+        if (i == 3) await tester.tap(find.descendant(of: find.byType(Tap), matching: text('7')).last);
         if (i == 5) scroll.jumpTo(scroll.maxScrollExtent);
         if (i == 7) scroll.jumpTo(0);
         await tester.pump(const Duration(seconds: 1));
@@ -582,7 +599,8 @@ void main() {
 
     testWidgets('явагдаж байвал дараагийнхын оронд амьд оноо, 5 секунд тутам', (tester) async {
       final api = await openTeam(tester, teamPage(live: meeting(5), next: next()));
-      expect((text('Одоо болж байна'), text('Дараагийн барилдаан')), (findsOneWidget, findsNothing));
+      expect(text('Одоо болж байна'), findsOneWidget);
+      expect(text('Дараагийн барилдаан'), findsNothing);
       await tester.pump(const Duration(seconds: 6));
       expect(api.count('GET /altan/teams/1'), 2);
       await press(tester, text('Барилдааныг үзэх'));
@@ -595,7 +613,8 @@ void main() {
       await pumpApp(tester, api);
       await openCup(tester);
       await press(tester, text('Хөх салхи баг'));
-      expect((text('Баг олдсонгүй.'), find.descendant(of: find.byType(TeamScreen), matching: text('Хөх салхи баг'))), (findsOneWidget, findsOneWidget));
+      expect(text('Баг олдсонгүй.'), findsOneWidget);
+      expect(find.descendant(of: find.byType(TeamScreen), matching: text('Хөх салхи баг')), findsOneWidget);
       await stop(tester);
     });
   });
