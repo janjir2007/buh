@@ -1,0 +1,147 @@
+# Апп-ын шалгалт. Нууц үг, түлхүүр энд бичихгүй: repo нийтийн.
+#  check       feature/* руу push хийхэд, app/ эсвэл энэ файл өөрчлөгдсөн бол: analyze, test, debug APK
+#  screenshots зөвхөн гараар (Actions → App → Run workflow): бүх дэлгэцийн зураг
+name: App
+
+on:
+  push:
+    branches: ["feature/*"]
+    paths: ["app/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "Хэсгүүд (жишээ нь: home matches). Хоосон бол бүгд"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Нэг branch дээр шинэ push ирвэл хуучин ажиллагааг зогсооно. Гараар эхлүүлсэн зураг авалт тусдаа.
+concurrency:
+  group: app-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FLUTTER_VERSION: "3.50.3" # app/.metadata-тай ижил
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/gradle/wrapper/gradle-wrapper.properties
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+
+      - id: pub
+        run: flutter pub get
+
+      # Нэг нь унасан ч дараагийнх нь ажиллана: нэг удаад бүх алдааг харна
+      - name: flutter analyze
+        if: ${{ !cancelled() && steps.pub.outcome == 'success' }}
+        run: flutter analyze 2>&1 | tee "$RUNNER_TEMP/analyze.txt"
+      - name: flutter test
+        if: ${{ !cancelled() && steps.pub.outcome == 'success' }}
+        run: flutter test --reporter expanded 2>&1 | tee "$RUNNER_TEMP/test.txt"
+      - name: flutter build apk --debug
+        id: apk
+        if: ${{ !cancelled() && steps.pub.outcome == 'success' }}
+        run: flutter build apk --debug 2>&1 | tee "$RUNNER_TEMP/apk.txt"
+
+      # Үр дүнг ажиллагааны хуудсанд товч харуулна
+      - name: Дүн
+        if: ${{ !cancelled() && steps.pub.outcome == 'success' }}
+        run: |
+          note() { # гарчиг, текст
+            local text="${2//'%'/%25}"; text="${text//$'\r'/}"
+            echo "::notice title=$1::${text//$'\n'/%0A}"
+          }
+          cd "$RUNNER_TEMP"
+          note "analyze" "$(tail -n 25 analyze.txt)"
+          note "test" "$(grep -E '^[0-9:]+ \+' test.txt | tail -n 1)"
+          note "apk" "$(tail -n 5 apk.txt)"
+          failed="$(grep -E ' \[E\]$' test.txt | head -n 40 || true)"
+          [ -z "$failed" ] || note "Унасан тест" "$failed"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        with:
+          name: app-debug-apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  screenshots:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Зөвхөн энэ ажиллагааны түр сан: нууц үггүй. Апп, админы нууц үгийг shots.cjs санамсаргүй үүсгэнэ.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            admin/package-lock.json
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          pub-cache: true
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: admin
+      - run: flutter build web --debug --no-web-resources-cdn --dart-define=API_URL=http://localhost:4411
+        working-directory: app
+      - name: Зураг авах
+        working-directory: app
+        env:
+          PARTS: ${{ inputs.parts }}
+        run: |
+          read -ra parts <<< "$PARTS"
+          node tool/screenshots.cjs "${parts[@]}"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: app-screenshots
+          path: app/screenshots
+          if-no-files-found: warn
+          retention-days: 7
