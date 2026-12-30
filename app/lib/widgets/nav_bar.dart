@@ -139,6 +139,7 @@ class _Item extends StatelessWidget {
       selected: on,
       onTap: onTap,
       radius: 20,
+      press: 0.92,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: Column(

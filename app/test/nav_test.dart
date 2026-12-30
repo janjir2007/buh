@@ -201,7 +201,9 @@ void main() {
         for (final offline in [true, false]) {
           api.offline = offline;
           await tester.pump(const Duration(seconds: 6));
-          await tester.pumpAndSettle();
+          for (var i = 0; i < 5; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
           expect(find.text('Интернэт алга'), offline ? findsOneWidget : findsNothing);
           expect(tester.takeException(), isNull);
         }

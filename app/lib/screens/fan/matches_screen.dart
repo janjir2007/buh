@@ -11,6 +11,7 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/matches.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 
 /// Барилдаан: Одоо (Live), Дүн (Pairings)
@@ -193,63 +194,64 @@ class _Now extends StatelessWidget {
     final next = t.next.where((m) => m != bigNext).toList();
     final (label, body) = switch (0) {
       _ when winner != null => ('Тэмцээн дууслаа', ChampionView(winner)),
-      _ when live.isNotEmpty => ('Одоо барилдаж байна', PairView(live.first, size: 104, middle: MatchClock(live.first.startedAt))),
+      _ when live.isNotEmpty => ('Одоо барилдаж байна', PairView(live.first, size: 104, live: true, middle: MatchClock(live.first.startedAt))),
       _ when bigNext != null => ('Дараагийн барилдаан', PairView(bigNext, size: 104, middle: const PairWord('эсрэг'))),
       _ => ('Одоо болж байна', Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: WaitingBox(t.shownRound))),
     };
     return RefreshIndicator(
       onRefresh: home.refresh,
-      child: ListView(
-        padding: EdgeInsets.zero,
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          if (home.error != null) Padding(padding: const EdgeInsets.only(top: 10), child: StaleLine(home.error)),
-          Container(
-            color: C.blue,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 22),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, color: C.gold),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: ts(16, weight: w600, color: Colors.white),
+      child: Stage(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            // Мөр үргэлж байна: алга болж, гарахад доорх бөхчүүд дахин орж ирэхгүй
+            if (home.error == null) const SizedBox.shrink() else Padding(padding: const EdgeInsets.only(top: 10), child: StaleLine(home.error)),
+            Container(
+              color: C.blue,
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 22),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      LiveDot(color: C.gold, on: winner == null),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: ts(16, weight: w600, color: Colors.white),
+                        ),
                       ),
-                    ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  body,
+                ],
+              ),
+            ),
+            ...rising([
+              if (live.length > 1)
+                _section('Мөн барилдаж байна', [
+                  for (final m in live.skip(1)) PairCard(m, color: C.paleBlue, middle: MatchClock(m.startedAt, onBlue: false)),
+                ], top: 20),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(winner == null ? '${t.remaining} бөх үлдсэн' : 'Даваанууд', style: h2Style),
+                    const SizedBox(height: 12),
+                    _Strip(t),
                   ],
                 ),
-                const SizedBox(height: 12),
-                body,
-              ],
-            ),
-          ),
-          if (live.length > 1)
-            _section('Мөн барилдаж байна', [
-              for (final m in live.skip(1)) PairCard(m, color: C.paleBlue, middle: MatchClock(m.startedAt, onBlue: false)),
-            ], top: 20),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(winner == null ? '${t.remaining} бөх үлдсэн' : 'Даваанууд', style: h2Style),
-                const SizedBox(height: 12),
-                _Strip(t),
-              ],
-            ),
-          ),
-          if (next.isNotEmpty) _section('Дараа нь', [for (final m in next) PairCard(m)], top: 2),
-          if (t.lastResults.isNotEmpty) _section('Дууссан', [for (final m in t.lastResults) ResultCard(m)], top: next.isEmpty ? 2 : 22),
-          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 32), child: DemoNote(top: 8)),
-        ],
+              ),
+              if (next.isNotEmpty) _section('Дараа нь', [for (final m in next) PairCard(m)], top: 2),
+              if (t.lastResults.isNotEmpty) _section('Дууссан', [for (final m in t.lastResults) ResultCard(m)], top: next.isEmpty ? 2 : 22),
+            ]),
+            const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 32), child: DemoNote(top: 8)),
+          ],
+        ),
       ),
     );
   }
@@ -332,31 +334,37 @@ class _Strip extends StatelessWidget {
       cell: (r) => Semantics(
         label: '$r-р даваа: ${_enter(t, r)} бөх${r == now ? ', одоо' : ''}',
         excludeSemantics: true,
-        child: Column(
-          children: [
-            Container(
-              height: 42,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: r == now
-                    ? C.red
-                    : r < now
-                    ? C.blue
-                    : C.soft,
+        child: Pop.nth(
+          r - 1,
+          child: Column(
+            children: [
+              Beat(
+                on: r == now,
+                child: Container(
+                  height: 42,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    color: r == now
+                        ? C.red
+                        : r < now
+                        ? C.blue
+                        : C.soft,
+                  ),
+                  child: OneLine(
+                    '${_enter(t, r)}',
+                    style: ts(18, weight: w800, color: r > now ? C.ink : Colors.white, height: 1.2),
+                  ),
+                ),
               ),
-              child: OneLine(
-                '${_enter(t, r)}',
-                style: ts(18, weight: w800, color: r > now ? C.ink : Colors.white, height: 1.2),
+              const SizedBox(height: 4),
+              OneLine(
+                '$r-р',
+                style: ts(14, weight: r == now ? w700 : FontWeight.w400, color: r == now ? C.red : C.mute),
               ),
-            ),
-            const SizedBox(height: 4),
-            OneLine(
-              '$r-р',
-              style: ts(14, weight: r == now ? w700 : FontWeight.w400, color: r == now ? C.red : C.mute),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -485,18 +493,22 @@ class _Results extends StatelessWidget {
     ];
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView.builder(
-        key: PageStorageKey('round-${t.id}-$r'),
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: head.length + done.length + tail.length,
-        itemBuilder: (_, i) {
-          if (i < head.length) return head[i];
-          i -= head.length;
-          if (i >= done.length) return tail[i - done.length];
-          final m = done[i];
-          return _gap(10, m.blue == null ? ByeCard(m.red) : ResultCard(m));
-        },
+      child: Stage(
+        // Даваа солигдоход мөрүүд дахин орж ирнэ, шинэ дүн ирэхэд үгүй
+        key: ValueKey((t.id, r)),
+        child: ListView.builder(
+          key: PageStorageKey('round-${t.id}-$r'),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount: head.length + done.length + tail.length,
+          itemBuilder: (_, i) {
+            if (i < head.length) return head[i];
+            i -= head.length;
+            if (i >= done.length) return tail[i - done.length];
+            final m = done[i];
+            return Enter.rise(i, child: _gap(10, m.blue == null ? ByeCard(m.red) : ResultCard(m)));
+          },
+        ),
       ),
     );
   }

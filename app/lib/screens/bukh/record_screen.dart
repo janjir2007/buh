@@ -9,6 +9,7 @@ import '../../models.dart';
 import '../../poller.dart';
 import '../../state.dart';
 import '../../theme.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import '../fan/ranking_screen.dart';
@@ -163,11 +164,15 @@ class _Bars extends StatelessWidget {
                           children: [
                             OneLine('+${p.points}', style: ts(17, weight: w700)),
                             const SizedBox(height: 4),
-                            Container(
-                              height: most <= 0 ? 0 : max(4, 92 * p.points / most),
-                              decoration: BoxDecoration(
-                                color: p.points == most ? C.red : C.blue,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                            Grow(
+                              up: true,
+                              delay: 150 + 110 * min(i, 8),
+                              child: Container(
+                                height: most <= 0 ? 0 : max(4, 92 * p.points / most),
+                                decoration: BoxDecoration(
+                                  color: p.points == most ? C.red : C.blue,
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 5),

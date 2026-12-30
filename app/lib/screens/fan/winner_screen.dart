@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../labels.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ornament.dart';
 import '../../widgets/ui.dart';
 import '../../winner_watch.dart';
 
 /// Дагасан бөх яллаа (дизайн: Winner). Хэзээ гарахыг [WinnerWatch] шийднэ.
-class WinnerScreen extends StatefulWidget {
+class WinnerScreen extends StatelessWidget {
   final WinView view;
   final VoidCallback onNext;
   const WinnerScreen(this.view, {super.key, required this.onNext});
@@ -21,36 +22,12 @@ class WinnerScreen extends StatefulWidget {
     transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
   );
 
-  @override
-  State<WinnerScreen> createState() => _WinnerScreenState();
-}
-
-class _WinnerScreenState extends State<WinnerScreen> with SingleTickerProviderStateMixin {
-  late final _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
-  late final _scale = Tween(begin: 0.7, end: 1.0).animate(CurvedAnimation(parent: _pop, curve: const Cubic(0.2, 1.3, 0.4, 1)));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pop.value = 1;
-    } else if (_pop.isDismissed) {
-      _pop.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pop.dispose();
-    super.dispose();
-  }
-
   // нэг дэх, дөрөв дэх, ес дэх; бусад нь дахь
   static String _nth(int n) => '$n ${const {1, 4, 9}.contains(n % 10) ? 'дэх' : 'дахь'}';
 
   @override
   Widget build(BuildContext context) {
-    final WinView(:wrestler, :win) = widget.view;
+    final WinView(:wrestler, :win) = view;
     Text line(String text, double size, {FontWeight weight = FontWeight.w400, double height = 1.45}) => Text(
       text,
       textAlign: TextAlign.center,
@@ -60,83 +37,94 @@ class _WinnerScreenState extends State<WinnerScreen> with SingleTickerProviderSt
       value: lightIcons,
       child: Scaffold(
         backgroundColor: C.red,
-        body: SafeArea(
-          child: Column(
+        body: Stage(
+          child: Stack(
             children: [
-              const Ornament(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: IconTap(Ic.close, 'Хаах', () => Navigator.of(context).pop(), color: Colors.white),
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    // Зураг дизайнд 270. Намхан утсанд бичвэр багтахаар багасна.
-                    final text = 230 * MediaQuery.textScalerOf(context).scale(1);
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: box.maxHeight - 6),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            ScaleTransition(
-                              scale: _scale,
-                              child: Avatar(wrestler, size: (box.maxHeight - 6 - text).clamp(120, 270), ring: C.gold, ringWidth: 8),
-                            ),
-                            const SizedBox(height: 22),
-                            line(wrestler.name, 24, weight: w700, height: 1.2),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  win.last ? 'Түрүүллээ!' : 'Яллаа!',
-                                  style: ts(64, weight: w800, height: 1.05, em: -0.03, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            line(win.last ? 'Тэмцээний түрүү бөх боллоо' : '${win.round + 1}-р даваанд гарлаа', 17),
-                            const SizedBox(height: 22),
-                            Container(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+              const Positioned.fill(child: Confetti()),
+              SafeArea(
+                child: Column(
+                  children: [
+                    const Ornament(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: IconTap(Ic.close, 'Хаах', () => Navigator.of(context).pop(), color: Colors.white),
+                      ),
+                    ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // Зураг дизайнд 270. Намхан утсанд бичвэр багтахаар багасна.
+                          final text = 230 * MediaQuery.textScalerOf(context).scale(1);
+                          return SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minHeight: box.maxHeight - 6),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const AppIcon(Ic.check, size: 18),
-                                  const SizedBox(width: 10),
-                                  Flexible(
-                                    child: Text(
-                                      '${sinceText(win.onlyToday)} ${_nth(win.count)} ялалт',
-                                      style: ts(17, weight: w600, color: C.ink),
+                                  Pop(
+                                    from: 0.7,
+                                    delay: 0,
+                                    ms: 300,
+                                    child: Avatar(wrestler, size: (box.maxHeight - 6 - text).clamp(120, 270), ring: C.gold, ringWidth: 8),
+                                  ),
+                                  const SizedBox(height: 22),
+                                  line(wrestler.name, 24, weight: w700, height: 1.2),
+                                  const SizedBox(height: 2),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Semantics(
+                                      header: true,
+                                      child: Pop.big(
+                                        child: Text(
+                                          win.last ? 'Түрүүллээ!' : 'Яллаа!',
+                                          style: ts(64, weight: w800, height: 1.05, em: -0.03, color: Colors.white),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  line(win.last ? 'Тэмцээний түрүү бөх боллоо' : '${win.round + 1}-р даваанд гарлаа', 17),
+                                  const SizedBox(height: 22),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
+                                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const AppIcon(Ic.check, size: 18),
+                                        const SizedBox(width: 10),
+                                        Flexible(
+                                          child: Text(
+                                            '${sinceText(win.onlyToday)} ${_nth(win.count)} ялалт',
+                                            style: ts(17, weight: w600, color: C.ink),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: Column(
-                  children: [
-                    BigButton(win.last ? 'Тэмцээний дүн' : 'Дараагийн барилдаан', onTap: widget.onNext, color: C.gold, textColor: C.ink, height: 56),
-                    const DemoNote(color: Colors.white),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      child: Column(
+                        children: [
+                          BigButton(win.last ? 'Тэмцээний дүн' : 'Дараагийн барилдаан', onTap: onNext, color: C.gold, textColor: C.ink, height: 56),
+                          const DemoNote(color: Colors.white),
+                        ],
+                      ),
+                    ),
+                    const Ornament(),
                   ],
                 ),
               ),
-              const Ornament(),
             ],
           ),
         ),

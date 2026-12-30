@@ -8,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import 'blue_card.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'ui.dart';
 
 /// Нүүрний хөх карт. Нэг загвар, 4 төлөв: барилдаж байна, дараагийн барилдаан, оноолт хүлээж байна, түрүү бөх.
@@ -29,11 +30,7 @@ class LiveCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: C.gold),
-              ),
+              LiveDot(color: C.gold, on: winner == null),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -54,7 +51,7 @@ class LiveCard extends StatelessWidget {
           if (winner != null)
             ChampionView(winner)
           else if (t.live.isNotEmpty) ...[
-            PairView(_pick(t.live), middle: const PairWord('барилдаж\nбайна')),
+            PairView(_pick(t.live), live: true, middle: const PairWord('барилдаж\nбайна')),
             if (t.live.length > 1) _note('Өөр ${t.live.length - 1} барилдаан болж байна'),
           ] else if (t.next.isNotEmpty) ...[
             Text(
@@ -83,32 +80,46 @@ class LiveCard extends StatelessWidget {
   );
 }
 
-/// Хоёр бөх зэрэгцэж, дунд нь [middle] (хөх дэвсгэр дээр)
+/// Хоёр бөх зэрэгцэж, дунд нь [middle] (хөх дэвсгэр дээр). Хоёр талаас орж ирнэ, [live] бол зөөлөн найгана.
 class PairView extends StatelessWidget {
   final MatchInfo m;
   final Widget middle;
   final double size;
-  const PairView(this.m, {super.key, required this.middle, this.size = 76});
+  final bool live;
+  const PairView(this.m, {super.key, required this.middle, this.size = 76, this.live = false});
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: _side(m.red)),
-      middle,
-      Expanded(child: m.blue == null ? const SizedBox.shrink() : _side(m.blue!)),
-    ],
+  Widget build(BuildContext context) => Stage(
+    // Өөр барилдаан болоход л дахин орж ирнэ
+    key: ValueKey(m.id),
+    child: Row(
+      children: [
+        Expanded(child: _side(m.red, 1)),
+        middle,
+        Expanded(child: m.blue == null ? const SizedBox.shrink() : _side(m.blue!, -1)),
+      ],
+    ),
   );
 
-  Widget _side(WrestlerCard w) => Column(
-    children: [
-      Avatar(w, size: size, ring: Colors.white),
-      const SizedBox(height: 8),
-      OneLine(
-        w.name,
-        style: ts(18, weight: w700, color: Colors.white, height: 1.25),
-      ),
-      OneLine(w.aimag, style: ts(15, color: C.onBlue)),
-    ],
+  Widget _side(WrestlerCard w, int side) => Enter(
+    from: Offset(-60.0 * side, 0),
+    ms: 500,
+    curve: const Cubic(0.2, 1.2, 0.4, 1),
+    child: Column(
+      children: [
+        Sway(
+          on: live,
+          side: side,
+          child: Avatar(w, size: size, ring: Colors.white),
+        ),
+        const SizedBox(height: 8),
+        OneLine(
+          w.name,
+          style: ts(18, weight: w700, color: Colors.white, height: 1.25),
+        ),
+        OneLine(w.aimag, style: ts(15, color: C.onBlue)),
+      ],
+    ),
   );
 }
 
@@ -268,16 +279,20 @@ class ResultCard extends StatelessWidget {
             Positioned(
               right: -4,
               bottom: -2,
-              child: Container(
-                width: 26,
-                height: 26,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: C.blue,
-                  border: Border.all(color: Colors.white, width: 2),
+              child: Pop(
+                delay: 450,
+                ms: 400,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: C.blue,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: const AppIcon(Ic.check, size: 15, color: Colors.white),
                 ),
-                child: const AppIcon(Ic.check, size: 15, color: Colors.white),
               ),
             ),
         ],

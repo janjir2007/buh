@@ -387,14 +387,14 @@ void main() {
       final f = Follows([fol(tengis, before)]);
       await pumpApp(tester, f.api, token: 't');
       tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: still);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 100));
       f.list = [fol(tengis, after)];
       await tester.pump(const Duration(seconds: 6));
       await tester.pump();
       await tester.pump();
       expect(shown, findsOneWidget);
       expect(scale(), still ? 1.0 : lessThan(1));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
       expect(scale(), 1.0);
       await stop(tester);
     }

@@ -9,6 +9,7 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/input_field.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 import 'join_screen.dart';
 import 'wrestler_screen.dart';
@@ -104,7 +105,9 @@ class _MeScreenState extends State<MeScreen> {
               }
               return RefreshIndicator(
                 onRefresh: _page.refresh,
-                child: ListView(padding: EdgeInsets.zero, physics: const AlwaysScrollableScrollPhysics(), children: _content(state, me)),
+                child: Stage(
+                  child: ListView(padding: EdgeInsets.zero, physics: const AlwaysScrollableScrollPhysics(), children: _content(state, me)),
+                ),
               );
             },
           ),
@@ -133,15 +136,17 @@ class _MeScreenState extends State<MeScreen> {
             child: Row(
               children: [
                 ExcludeSemantics(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: C.gold, shape: BoxShape.circle),
-                    child: Text(
-                      me.name.isEmpty ? '?' : me.name.characters.first.toUpperCase(),
-                      textScaler: TextScaler.noScaling,
-                      style: ts(30, weight: w800, color: C.ink),
+                  child: Pop(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(color: C.gold, shape: BoxShape.circle),
+                      child: Text(
+                        me.name.isEmpty ? '?' : me.name.characters.first.toUpperCase(),
+                        textScaler: TextScaler.noScaling,
+                        style: ts(30, weight: w800, color: C.ink),
+                      ),
                     ),
                   ),
                 ),
@@ -279,10 +284,7 @@ class _FollowRow extends StatelessWidget {
                   Row(
                     children: [
                       if (f.state == 'live') ...[
-                        const DecoratedBox(
-                          decoration: BoxDecoration(color: C.red, shape: BoxShape.circle),
-                          child: SizedBox(width: 9, height: 9),
-                        ),
+                        const LiveDot(color: C.red, size: 9),
                         const SizedBox(width: 7),
                       ],
                       Flexible(

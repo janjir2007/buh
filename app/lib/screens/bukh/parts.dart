@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../server_switch.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 
 /// Товч ба түүний баталгаажсан төлөв. Сервер хариулах хүртэл "Илгээж байна…".
@@ -112,9 +113,16 @@ class DoneBox extends StatelessWidget {
   const DoneBox(this.title, this.sub, {super.key, this.busy = false, this.gold = false, this.onCancel});
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    // Нарийн утас, том үсэг: "Болих" бичвэрийн доор
-    builder: (context, box) => _box(below: onCancel != null && box.maxWidth < 340 * MediaQuery.textScalerOf(context).scale(1)),
+  Widget build(BuildContext context) => Stage(
+    child: Pop(
+      from: 0.8,
+      delay: 0,
+      ms: 350,
+      child: LayoutBuilder(
+        // Нарийн утас, том үсэг: "Болих" бичвэрийн доор
+        builder: (context, box) => _box(below: onCancel != null && box.maxWidth < 340 * MediaQuery.textScalerOf(context).scale(1)),
+      ),
+    ),
   );
 
   Color get _ink => gold ? C.ink : Colors.white;

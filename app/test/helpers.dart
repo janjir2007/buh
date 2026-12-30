@@ -155,7 +155,13 @@ Future<AppState> pumpApp(
   });
   await state.start();
   await tester.pumpWidget(BuhApp(state: state));
-  if (settle) await tester.pumpAndSettle();
+  if (settle && motion) {
+    // Төгсгөлгүй хөдөлгөөнтэй хуудас хэзээ ч "тогтохгүй"
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 3));
+  } else if (settle) {
+    await tester.pumpAndSettle();
+  }
   return state;
 }
 

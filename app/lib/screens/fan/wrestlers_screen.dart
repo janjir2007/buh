@@ -9,6 +9,7 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/follow_button.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
@@ -191,7 +192,9 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
         return _list.error == null ? const LoadingView() : ErrorView(error: _list.error!, onRetry: _list.reload);
       }
       if (items.isEmpty) return _none('Бөх олдсонгүй', 'Өөр нэр бичих эсвэл бүх бөхийг харна уу.', 'Бүх бөхийг харах', _clear);
-      return PagedList(list: _list, padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), row: _Row.new);
+      return Stage(
+        child: PagedList(list: _list, padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), row: _Row.new),
+      );
     },
   );
 
@@ -215,14 +218,16 @@ class _WrestlersScreenState extends State<WrestlersScreen> {
     }
     return RefreshIndicator(
       onRefresh: state.loadMine,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          StaleLine(state.mineError),
-          for (final w in mine) _Row(w, key: ValueKey(w.id)),
-          const DemoNote(top: 12),
-        ],
+      child: Stage(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            StaleLine(state.mineError),
+            for (final (i, w) in mine.indexed) Enter.rise(i, key: ValueKey(w.id), child: _Row(w)),
+            const DemoNote(top: 12),
+          ],
+        ),
       ),
     );
   }

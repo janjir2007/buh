@@ -23,6 +23,9 @@ class AppState extends ChangeNotifier {
   static const homeTab = 0, matchesTab = 1, cupTab = 2, ticketsTab = 3, meTab = 4;
   int tab = homeTab;
 
+  /// Бөхийн "Та яллаа!" баярыг харуулсан ялалт: таб солиход дахин цаас унахгүй
+  String? celebrated;
+
   bool get loggedIn => api.hasToken;
   List<Followed> follows = const [];
   Set<int> reminders = const {};

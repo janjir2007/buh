@@ -10,6 +10,7 @@ import '../../paged.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bar.dart';
 import '../../widgets/ui.dart';
 import 'rules_sheet.dart';
@@ -131,19 +132,21 @@ class _RankingScreenState extends State<RankingScreen> {
               );
             }
             final top = items.take(3).toList();
-            return PagedList(
+            return Stage(
               key: ValueKey(_tab),
-              list: now.list,
-              padding: const EdgeInsets.only(bottom: 32),
-              side: 20,
-              skip: top.length,
-              head: [_head(top), const SizedBox(height: 6)],
-              row: (r) => _Row(
-                r,
-                key: ValueKey((r.wrestler.id, now.year)),
-                year: now.year,
-                open: _open == r.wrestler.id,
-                onTap: () => setState(() => _open = _open == r.wrestler.id ? null : r.wrestler.id),
+              child: PagedList(
+                list: now.list,
+                padding: const EdgeInsets.only(bottom: 32),
+                side: 20,
+                skip: top.length,
+                head: [_head(top), const SizedBox(height: 6)],
+                row: (r) => _Row(
+                  r,
+                  key: ValueKey((r.wrestler.id, now.year)),
+                  year: now.year,
+                  open: _open == r.wrestler.id,
+                  onTap: () => setState(() => _open = _open == r.wrestler.id ? null : r.wrestler.id),
+                ),
               ),
             );
           },
@@ -182,23 +185,21 @@ class _RankingScreenState extends State<RankingScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                DecoratedBox(
-                  decoration: BoxDecoration(
+                Tap(
+                  frame: BoxDecoration(
                     border: Border.all(color: Colors.white, width: 1.5),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Tap(
-                    onTap: () => unawaited(openRules(context)),
-                    radius: 12,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 15),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          'Онооны дүрэм',
-                          style: ts(16, weight: w600, color: Colors.white),
-                        ),
+                  onTap: () => unawaited(openRules(context)),
+                  radius: 12,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        'Онооны дүрэм',
+                        style: ts(16, weight: w600, color: Colors.white),
                       ),
                     ),
                   ),
@@ -233,16 +234,19 @@ class _RankingScreenState extends State<RankingScreen> {
             ],
           ),
           if (top.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 18),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final (n, i) in [1, 0, 2].where((i) => i < top.length).indexed) ...[
-                    if (n > 0) const SizedBox(width: 8),
-                    Expanded(child: _Podium(top[i], place: i)),
+            // Тавцан доороос өргөгдөнө: 3, 2, 1-р байр
+            ClipRect(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (n, i) in [1, 0, 2].where((i) => i < top.length).indexed) ...[
+                      if (n > 0) const SizedBox(width: 8),
+                      Expanded(child: _Podium(top[i], place: i)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
         ],
@@ -262,39 +266,43 @@ class _Podium extends StatelessWidget {
     final first = place == 0;
     // Том үсэгтэй үед ч шатны өндөр нь ялгаатай үлдэнэ
     final height = MediaQuery.textScalerOf(context).scale([98.0, 72.0, 58.0][place]);
-    return Tap(
-      onTap: () => WrestlerScreen.open(context, row.wrestler),
-      label: '${row.rank}-р байр, ${row.wrestler.name}, ${row.total} оноо',
-      child: ExcludeSemantics(
-        child: Column(
-          children: [
-            Avatar(row.wrestler, size: first ? 100 : 76, ring: first ? C.gold : Colors.white, ringWidth: 4),
-            const SizedBox(height: 6),
-            OneLine(
-              row.wrestler.name,
-              style: ts(16, weight: w700, height: 1.25, color: Colors.white),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              height: height,
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              decoration: BoxDecoration(
-                color: first ? C.gold : C.soft,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+    final photo = Avatar(row.wrestler, size: first ? 100 : 76, ring: first ? C.gold : Colors.white, ringWidth: 4);
+    return Rising(
+      delay: const [280, 120, 0][place],
+      child: Tap(
+        onTap: () => WrestlerScreen.open(context, row.wrestler),
+        label: '${row.rank}-р байр, ${row.wrestler.name}, ${row.total} оноо',
+        child: ExcludeSemantics(
+          child: Column(
+            children: [
+              if (first) Pop.big(delay: 700, child: photo) else photo,
+              const SizedBox(height: 6),
+              OneLine(
+                row.wrestler.name,
+                style: ts(16, weight: w700, height: 1.25, color: Colors.white),
               ),
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                maxHeight: double.infinity,
-                child: Column(
-                  children: [
-                    Text('${row.rank}', style: ts(26, weight: w800, height: 1)),
-                    OneLine('${row.total} оноо', style: ts(15, weight: w600)),
-                  ],
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                height: height,
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                decoration: BoxDecoration(
+                  color: first ? C.gold : C.soft,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                ),
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  maxHeight: double.infinity,
+                  child: Column(
+                    children: [
+                      Text('${row.rank}', style: ts(26, weight: w800, height: 1)),
+                      OneLine('${row.total} оноо', style: ts(15, weight: w600)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

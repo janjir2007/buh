@@ -9,6 +9,7 @@ import '../paged.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'photo_ring.dart';
 
 /// Бөхийг эхлээд зургаар нь таниулна. Зураггүй, ачаалагдаагүй бол саарал дүрс.
@@ -88,6 +89,12 @@ class Tap extends StatelessWidget {
 
   /// Дэлгэц уншигчид. Гаднаас Semantics-ээр бүү ороо: төлөв нь товчноосоо салж уншигдана.
   final bool? toggled, selected, expanded;
+
+  /// Гадуурх хүрээ, сүүдэр: дарахад товчтойгоо хамт жижгэрнэ
+  final BoxDecoration? frame;
+
+  /// Дарж байх үеийн хэмжээ
+  final double press;
   const Tap({
     super.key,
     required this.onTap,
@@ -98,10 +105,18 @@ class Tap extends StatelessWidget {
     this.toggled,
     this.selected,
     this.expanded,
+    this.frame,
+    this.press = 0.97,
   });
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => Press(
+    on: onTap != null,
+    scale: press,
+    child: frame == null ? _button : DecoratedBox(decoration: frame!, child: _button),
+  );
+
+  Widget get _button => Semantics(
     container: true, // хажуугийн бичигтэй нийлж уншигдахгүй
     button: true,
     enabled: onTap != null,
@@ -477,7 +492,7 @@ class PagedList<T> extends StatelessWidget {
     if (i < 0) return StaleLine(failedNext ? null : list.error);
     if (i < items.length) {
       if (i >= items.length - 10 && list.error == null) unawaited(list.next());
-      return i < skip ? const SizedBox.shrink() : row(items[i]);
+      return i < skip ? const SizedBox.shrink() : Enter.rise(i - skip, child: row(items[i]));
     }
     if (failedNext) {
       return Padding(
@@ -517,7 +532,7 @@ Future<T?> openSheet<T>(BuildContext context, {required EdgeInsets padding, requ
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
   sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
-      : const AnimationStyle(duration: Duration(milliseconds: 250), reverseDuration: Duration(milliseconds: 200)),
+      : const AnimationStyle(duration: Duration(milliseconds: 320), reverseDuration: Duration(milliseconds: 200)),
   builder: (context) => SafeArea(
     // Гар гарч ирэхэд талбар далд үлдэхгүй
     child: Padding(

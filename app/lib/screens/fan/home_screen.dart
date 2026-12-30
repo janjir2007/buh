@@ -10,6 +10,7 @@ import '../../state.dart';
 import '../../theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/matches.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import 'ranking_screen.dart';
@@ -43,14 +44,17 @@ class HomeScreen extends StatelessWidget {
       }
       return RefreshIndicator(
         onRefresh: home.refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const _Header(),
-            StaleLine(home.error),
-            if (data.live != null) ..._live(context, data, data.live!) else ..._quiet(context, data),
-          ],
+        child: Stage(
+          key: ValueKey(data.live != null),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              const _Header(),
+              StaleLine(home.error),
+              ...rising(data.live != null ? _live(context, data, data.live!) : _quiet(context, data)),
+            ],
+          ),
         ),
       );
     },
@@ -153,40 +157,38 @@ class _HomeLink extends StatelessWidget {
   const _HomeLink(this.icon, this.label, this.onTap);
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
+  Widget build(BuildContext context) => Tap(
+    frame: BoxDecoration(
       borderRadius: BorderRadius.circular(20),
       boxShadow: const [
         BoxShadow(color: C.soft, spreadRadius: 1),
         BoxShadow(color: Color(0x1210173A), offset: Offset(0, 4), blurRadius: 14),
       ],
     ),
-    child: Tap(
-      onTap: onTap,
-      radius: 20,
-      color: Colors.white,
-      child: Container(
-        height: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: C.paleGold, borderRadius: BorderRadius.circular(15)),
-              child: AppIcon(icon, size: 32, fill: C.gold),
+    onTap: onTap,
+    radius: 20,
+    color: Colors.white,
+    child: Container(
+      height: 76,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: C.paleGold, borderRadius: BorderRadius.circular(15)),
+            child: AppIcon(icon, size: 32, fill: C.gold),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: OneLine(
+              label,
+              align: Alignment.centerLeft,
+              style: ts(18, weight: w700, height: 1.2),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OneLine(
-                label,
-                align: Alignment.centerLeft,
-                style: ts(18, weight: w700, height: 1.2),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -231,8 +233,19 @@ class _NextCardState extends State<_NextCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // CSS object-position: 50% 78%
-            Image.asset('assets/images/steppe.jpg', height: 140, fit: BoxFit.cover, alignment: const Alignment(0, 0.56), excludeFromSemantics: true),
+            // CSS object-position: 50% 78% → 50% 45%, аажмаар нааш цааш
+            Loop(
+              duration: const Duration(seconds: 14),
+              builder: (t, _) => Image.asset(
+                'assets/images/steppe.jpg',
+                height: 140,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                alignment: Alignment(0, 0.56 - 0.66 * t),
+                excludeFromSemantics: true,
+              ),
+              child: const SizedBox.shrink(),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               child: t == null
@@ -261,7 +274,7 @@ class _NextCardState extends State<_NextCard> {
                               ),
                             ),
                             const SizedBox(width: 16),
-                            _DaysLeft(t.daysLeft),
+                            Pop(child: _DaysLeft(t.daysLeft)),
                           ],
                         ),
                         const SizedBox(height: 16),
