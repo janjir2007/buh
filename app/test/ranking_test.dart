@@ -65,12 +65,11 @@ FakeApi rankApi([Json? reply]) => FakeApi(home())
   );
 
 Future<void> openTab(WidgetTester tester) async {
-  await tester.tap(find.text('Чансаа').last);
-  await tester.pumpAndSettle();
+  await openPage(tester, 'Чансаа');
 }
 
 void main() {
-  testWidgets('эхний гурав тавцан дээр, тэнцсэн нь ижил байр; таб нээхэд л ачаална', (tester) async {
+  testWidgets('эхний гурав тавцан дээр, тэнцсэн нь ижил байр; хуудас нээхэд л ачаална', (tester) async {
     final api = rankApi();
     await pumpApp(tester, api);
     expect(api.count('GET /ranking'), 0);
@@ -186,9 +185,7 @@ void main() {
     final slow = Completer<Json>();
     api.on('GET /ranking', (_) => slow.future);
     await pumpApp(tester, api);
-    await tester.tap(find.text('Чансаа').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await openPage(tester, 'Чансаа', settle: false);
     expect(find.text('Ачаалж байна…'), findsOneWidget);
     slow.complete(ranking([]));
     await tester.pumpAndSettle();
@@ -257,8 +254,8 @@ void main() {
     await openTab(tester);
     await tester.tap(find.text('С.Бүргэдхүү'));
     await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(find.text('12/06')).dy, lessThan(565));
-    expect(tester.getBottomLeft(find.text('Бөхийн хуудас')).dy, lessThan(565));
+    expect(tester.getBottomLeft(find.text('12/06')).dy, lessThan(554));
+    expect(tester.getBottomLeft(find.text('Бөхийн хуудас')).dy, lessThan(554));
     await stop(tester);
   });
 

@@ -88,11 +88,10 @@ void main() {
   });
 
   for (final tab in ['Бөхчүүд', 'Чансаа']) {
-    testWidgets('$tab таб дээр байхад ч гарна', (tester) async {
+    testWidgets('$tab хуудас дээр байхад ч гарна', (tester) async {
       final f = Follows([fol(tengis, before)]);
       await pumpApp(tester, f.api, token: 't');
-      await tester.tap(find.text(tab).last);
-      await tester.pumpAndSettle();
+      await openPage(tester, tab);
       f.list = [fol(tengis, after)];
       await next(tester);
       expect(shown, findsOneWidget);
@@ -200,8 +199,7 @@ void main() {
       },
     );
     await pumpApp(tester, f.api, token: 't');
-    await tester.tap(find.text('Бөхчүүд').last);
-    await tester.pumpAndSettle();
+    await openPage(tester, 'Бөхчүүд');
     await tester.showKeyboard(find.byType(EditableText));
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.enterText(find.byType(EditableText), 'бат');
@@ -226,8 +224,7 @@ void main() {
       },
     );
     await pumpApp(tester, f.api, token: 't');
-    await tester.tap(find.text('Бөхчүүд').last);
-    await tester.pumpAndSettle();
+    await openPage(tester, 'Бөхчүүд');
     await tester.showKeyboard(find.byType(EditableText));
     f.list = [fol(tengis, after)];
     for (final t in ['б', 'ба', 'бат']) {
@@ -353,8 +350,7 @@ void main() {
     }
     expect(f.api.count('GET /me/follows'), f.api.count('GET /home'));
     expect(f.api.count('GET /home'), inInclusiveRange(6, 8));
-    await tester.tap(find.text('Чансаа').last);
-    await tester.pumpAndSettle();
+    await openPage(tester, 'Чансаа');
     f.list = [];
     await next(tester, 10);
     final sent = f.api.count('GET /me/follows');

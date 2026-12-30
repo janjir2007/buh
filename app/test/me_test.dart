@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:buh_app/screens/fan/wrestlers_screen.dart';
+import 'package:buh_app/state.dart';
 import 'package:buh_app/widgets/photo_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -45,7 +47,7 @@ void main() {
     await openMe(tester);
     expect(find.text('Тэмүүлэн'), findsOneWidget);
     expect(find.text('Т'), findsOneWidget);
-    expect(tester.getSemantics(find.bySemanticsLabel('Буцах')), isSemantics(isButton: true), reason: 'толгойн бичигтэй нийлэхгүй');
+    expect(find.bySemanticsLabel('Буцах'), findsNothing, reason: 'таб тул буцах товчгүй');
     expect(find.text('5 бөх дагаж байна'), findsOneWidget);
     expect(find.text('Одоо барилдаж байна'), findsOneWidget);
     expect(find.text('5-р даваанд гарсан'), findsOneWidget);
@@ -82,7 +84,11 @@ void main() {
     expect(find.text('Та бөх дагаагүй байна'), findsOneWidget);
     await tap(tester, 'Бөх нэмэх');
     expect(find.text('Миний бөхчүүд'), findsNothing);
-    expect(state.tab, 2);
+    expect(find.byType(WrestlersScreen), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Буцах'));
+    await tester.pumpAndSettle();
+    expect(find.text('Миний бөхчүүд'), findsOneWidget);
+    expect(state.tab, AppState.meTab);
     await stop(tester);
   });
 

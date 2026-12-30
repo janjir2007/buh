@@ -28,10 +28,12 @@ void main() {
         'Тэмцээний явцыг харах',
         'Сүүлийн дүн',
       ]) {
+        await seek(tester, text);
         expect(find.text(text), findsOneWidget, reason: text);
       }
       expect(find.text('Дараагийн барилдаан'), findsNothing);
       // Ялсан нь зүүн талд
+      await seek(tester, 'Т.Чулуунхүү');
       expect(tester.getCenter(find.text('Д.Тэнгисболд')).dx, lessThan(tester.getCenter(find.text('Т.Чулуунхүү')).dx));
       await stop(tester);
     });
@@ -128,6 +130,7 @@ void main() {
       'Шилдэг 3 бөх',
       '4300 оноо',
     ]) {
+      await seek(tester, text);
       expect(find.text(text), findsOneWidget, reason: text);
     }
     await tester.scrollUntilVisible(find.text('Бөхийн 3 энгийн дүрэм'), 200, scrollable: find.byType(Scrollable).first);
@@ -253,11 +256,10 @@ void main() {
     testWidgets('өөр таб дээр байхад ачаалахгүй', (tester) async {
       final api = FakeApi(home(live: states['барилдаж байна']));
       await pumpApp(tester, api);
-      await tester.tap(find.text('Чансаа'));
-      await tester.pump();
+      await openPage(tester, 'Чансаа');
       await tester.pump(const Duration(seconds: 30));
       expect(api.count('GET /home'), 1);
-      await tester.tap(find.text('Нүүр'));
+      await tester.tap(find.text('Нүүр').last);
       await tester.pump(const Duration(milliseconds: 10));
       expect(api.count('GET /home'), 2);
       await stop(tester);
@@ -297,7 +299,7 @@ void main() {
       await pumpApp(tester, reminding({2}), token: 't');
       expect(tester.getSemantics(find.text(on)), isSemantics(label: on, isButton: true, hasToggledState: true, isToggled: true));
       expect(tester.getSemantics(find.text('Нүүр')), isSemantics(label: 'Нүүр', isButton: true, hasSelectedState: true, isSelected: true));
-      expect(tester.getSemantics(find.text('Чансаа').last), isSemantics(label: 'Чансаа', isButton: true, hasSelectedState: true, isSelected: false));
+      expect(tester.getSemantics(find.text('Барилдаан')), isSemantics(label: 'Барилдаан', isButton: true, hasSelectedState: true, isSelected: false));
       await stop(tester);
       handle.dispose();
     });

@@ -29,8 +29,7 @@ FakeApi listApi(List<Json> all) {
 final some = [tengis, burged, khasbaatar, undrakh, monhon];
 
 Future<void> openTab(WidgetTester tester) async {
-  await tester.tap(find.text('Бөхчүүд'));
-  await tester.pumpAndSettle();
+  await openPage(tester, 'Бөхчүүд');
 }
 
 Json page(Json w, {bool empty = false}) => {
@@ -74,7 +73,7 @@ Json page(Json w, {bool empty = false}) => {
 
 void main() {
   group('жагсаалт', () {
-    testWidgets('таб нээхэд л ачаална; хайлт нэг л хүсэлт; олдоогүй бол бүгдийг харах', (tester) async {
+    testWidgets('хуудас нээхэд л ачаална; хайлт нэг л хүсэлт; олдоогүй бол бүгдийг харах', (tester) async {
       final api = listApi(some);
       await pumpApp(tester, api);
       expect(api.count('GET /wrestlers'), 0);
@@ -147,8 +146,7 @@ void main() {
         return ok(r);
       });
       await pumpApp(tester, api);
-      await tester.tap(find.text('Бөхчүүд'));
-      await tester.pump();
+      await openPage(tester, 'Бөхчүүд', settle: false);
       expect(find.text('Ачаалж байна…'), findsOneWidget);
       api.offline = true;
       wait.complete();

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:buh_app/api.dart';
 import 'package:buh_app/main.dart';
+import 'package:buh_app/screens/fan/home_screen.dart';
 import 'package:buh_app/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -138,11 +139,14 @@ Future<AppState> pumpApp(
   Size size = const Size(390, 844),
   double textScale = 1,
   bool settle = true,
+  bool motion = false,
 }) async {
   FlutterSecureStorage.setMockInitialValues({ApiClient.tokenKey: ?token, ApiClient.wrestlerKey: ?wrestlerId?.toString()});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  // Анимацийг тусад нь ([motion]) шалгана: бусад тест эцсийн байдлыг нь шууд үзнэ
+  tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: !motion);
   final state = AppState(ApiClient(baseUrl: 'http://test', client: api.client));
   addTearDown(() {
     tester.view.reset();
@@ -152,4 +156,27 @@ Future<AppState> pumpApp(
   await tester.pumpWidget(BuhApp(state: state));
   if (settle) await tester.pumpAndSettle();
   return state;
+}
+
+/// Дэлгэцийн доор байгаа бол харагдтал нь гүйлгэнэ
+Future<void> seek(WidgetTester tester, String text) async {
+  if (find.text(text).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(find.text(text), 100, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Нүүрний хоёр товчноос: Бөхчүүд, Чансаа
+Future<void> openPage(WidgetTester tester, String label, {bool settle = true}) async {
+  final link = find.descendant(of: find.byType(HomeLinks), matching: find.text(label));
+  if (link.evaluate().isEmpty) await tester.scrollUntilVisible(link, 100, scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(link);
+  await tester.pump();
+  await tester.tap(link);
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }

@@ -147,7 +147,7 @@ void main() {
       }
       await tap(tester, 'Өрсөлдөгчөө судлах');
       expect(find.byType(WrestlerScreen), findsOneWidget);
-      expect(find.text('Чансаа'), findsNothing, reason: 'доод цэс нь бөхийнх хэвээр');
+      expect(find.text('Барилдаан'), findsNothing, reason: 'доод цэс нь бөхийнх хэвээр');
       await tester.tap(find.text('Нүүр'));
       await tester.pumpAndSettle();
       expect(find.byType(WrestlerScreen), findsNothing);
