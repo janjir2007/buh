@@ -74,22 +74,22 @@ class Standing {
   bool get nobodyPlayed => rank == 1 && played == 0;
 }
 
-class TableRow {
+class StandingRow {
   final Standing standing;
   final Team team;
-  TableRow(Json j) : standing = Standing(j), team = Team(asJson(j['team']));
+  StandingRow(Json j) : standing = Standing(j), team = Team(asJson(j['team']));
 }
 
 class AltanHome {
   final Season? season;
   final List<Meeting> live, next, results;
-  final List<TableRow> table;
+  final List<StandingRow> table;
   AltanHome(Json j)
     : season = j['season'] is Map ? Season(asJson(j['season'])) : null,
       live = asList(j['live'], Meeting.new),
       next = asList(j['next'], Meeting.new),
       results = asList(j['results'], Meeting.new),
-      table = asList(j['table'], TableRow.new);
+      table = asList(j['table'], StandingRow.new);
 }
 
 class Bout {

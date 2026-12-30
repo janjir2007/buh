@@ -149,7 +149,7 @@ class _AltanScreenState extends State<AltanScreen> {
     ];
   }
 
-  List<Widget> _table(BuildContext context, List<TableRow> rows, Season season) {
+  List<Widget> _table(BuildContext context, List<StandingRow> rows, Season season) {
     final played = rows.any((r) => r.standing.played > 0);
     // Шигшээд гарах багуудыг сервер бүрэн тодорхойлсон үед л зурааслана (хилийн байрыг хуваасан бол үгүй)
     final last = rows.where((r) => r.standing.playoff).length == season.playoffTeams ? rows.lastIndexWhere((r) => r.standing.playoff) : -1;

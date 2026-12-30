@@ -171,7 +171,10 @@ final cupTab = find.descendant(of: find.byType(NavBar), matching: find.text('ĞĞ
 
 Future<void> openCup(WidgetTester tester, {bool settle = true}) async {
   await tester.tap(cupTab);
-  if (settle) return tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+    return;
+  }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }
