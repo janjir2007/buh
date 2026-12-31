@@ -1,12 +1,15 @@
-// Алтан цомын демо: reference/v2/altan-tsom-data.json-оос багууд, бүрэлдэхүүн, дүн. Зөвхөн локал.
+// Алтан цомын демо. --sample: git-д байгаа зохиомол өгөгдөл (data/altanSample.js), reference/ хэрэггүй.
+// Сонголтгүй бол reference/v2/altan-tsom-data.json-оос багууд, бүрэлдэхүүн, дүн: зөвхөн локал.
 // Тэр файлд жинхэнэ хүн, компани бий, нийтлэх зөвшөөрөлгүй: файл, доторх нэрийг git-д ХЭЗЭЭ Ч оруулахгүй.
-// Хэрэглээ: npm run altan-demo             үүсгэнэ (дахин ажиллуулахад давхардахгүй)
+// Хэрэглээ: npm run altan-demo -- --sample зохиомол өгөгдлөөр үүсгэнэ (дахин ажиллуулахад давхардахгүй)
+//           npm run altan-demo             reference/-ийн файлаас үүсгэнэ
 //           npm run altan-demo -- --remove зөвхөн өөрийнхөө үүсгэснийг устгана
 require('./config/env');
 const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
 const db = require('./models');
+const sample = require('./data/altanSample');
 const altan = require('./services/altan');
 const teams = require('./services/altanTeams');
 const audit = require('./services/audit');
@@ -27,7 +30,7 @@ const levelOf = (name) => (name.startsWith('Аймгийн') ? 'aimag' : name.st
 const TOP_TITLES = ['Даян аварга', 'Дархан аварга'];
 
 function readData() {
-  if (!fs.existsSync(FILE)) throw new Error('reference/v2/altan-tsom-data.json олдсонгүй. Энэ файл git-д байхгүй, тусад нь авна.');
+  if (!fs.existsSync(FILE)) throw new Error('reference/v2/altan-tsom-data.json олдсонгүй. Энэ файл git-д байхгүй. Зохиомол өгөгдлөөр: npm run altan-demo -- --sample');
   return JSON.parse(fs.readFileSync(FILE, 'utf8'));
 }
 
@@ -59,7 +62,7 @@ async function findWrestler(name, titleId, transaction) {
 
 const marks = (transaction) => AuditLog.findAll({ where: { action: MARK, entity: 'season' }, order: [['id', 'ASC']], transaction });
 
-async function create(data = readData()) {
+async function create(data) {
   assertAllowed();
   return sequelize.transaction(async (transaction) => {
     // Зэрэг хоёр ажиллуулбал нэг нь хүлээнэ
@@ -74,16 +77,17 @@ async function create(data = readData()) {
     const made = { titles: titleIds, wrestlers: [], teams: [] };
     const entries = {};
     for (const t of data.teams) {
-      const { name, letters, color, subtitle, about, companies } = t;
+      const { name, shortName, letters, color, subtitle, about, companies } = t;
       const team = await Team.findOne({ where: { name }, transaction });
-      const body = team ? { teamId: team.id } : { name, letters, color, subtitle, about, companies };
+      const body = team ? { teamId: team.id } : { name, shortName, letters, color, subtitle, about, companies };
       const entry = await teams.addTeam(season.id, body, { transaction });
       if (!team) made.teams.push(entry.teamId);
       const wrestlerIds = [];
       let captainId = null;
       for (const m of t.members) {
         const titleId = titles.get(titleName(m.title)).id;
-        let w = await findWrestler(m.name, titleId, transaction);
+        // Зохиомол өгөгдөл: нэр нь таарсан ч жинхэнэ бөхийг жишээ багт хэзээ ч оруулахгүй
+        let w = data.invented ? null : await findWrestler(m.name, titleId, transaction);
         if (!w) {
           w = await Wrestler.create({ name: m.name, titleId }, { transaction });
           made.wrestlers.push({ id: w.id, name: w.name });
@@ -98,39 +102,50 @@ async function create(data = readData()) {
     await teams.startSeason(season.id, { transaction });
 
     const meet = (stageRound, home, away, date, time = TIME) => altan.createMeeting(season.id, {
-      stage: 'league', round: stageRound, homeId: entries[home].id, awayId: entries[away].id, date, time, location: PLACE,
+      stage: 'league', round: stageRound, homeId: entries[home].id, awayId: entries[away].id, date, time, location: data.location ?? PLACE,
     }, { transaction });
     for (const m of data.meetings) {
-      const meeting = await meet(m.round, m.home, m.away, m.date);
+      const meeting = await meet(m.round, m.home, m.away, m.date, m.time);
       await altan.setScore(meeting.id, { homeScore: m.score[0], awayScore: m.score[1], seenNo: null }, { transaction });
     }
-    const invented = await addInvented(data, meet, entries, transaction);
+    let liveId;
+    if (data.live) {
+      const { round, home, away, date, time } = data.live;
+      liveId = (await playLive(await meet(round, home, away, date, time), entries[home], entries[away], transaction)).id;
+      for (const m of data.upcoming) await meet(m.round, m.home, m.away, m.date, m.time);
+    } else {
+      liveId = await addInvented(data, meet, entries, transaction);
+    }
     await audit(null, MARK, 'season', season.id, made, transaction);
-    return { existing: false, seasonId: season.id, teams: data.teams.length, wrestlers: made.wrestlers.length, titles: titleIds.length, meetings: data.meetings.length, ...invented };
+    return { existing: false, seasonId: season.id, teams: data.teams.length, wrestlers: made.wrestlers.length, titles: titleIds.length, meetings: data.meetings.length, liveId };
   });
 }
 
-// Зохиомол: одоо явагдаж буй нэг уулзалт (3 даваа дууссан, 9:6, 4-р даваа эхэлсэн), нэг товлосон уулзалт.
-async function addInvented(data, meet, entries, transaction) {
-  const keys = Object.keys(entries);
-  const met = new Set(data.meetings.map((m) => [m.home, m.away].sort().join()));
-  const free = keys.flatMap((a, i) => keys.slice(i + 1).map((b) => [a, b])).filter((p) => !met.has([...p].sort().join()));
-  const last = Math.max(0, ...data.meetings.map((m) => m.round));
-  if (!free.length || last + 2 > data.season.rounds) return { liveId: null };
-  const [a, b] = free[0];
-  const live = await meet(last + 1, a, b, today());
+// Явагдаж буй уулзалт болгоно: 3 даваа дууссан, 9:6, 4-р даваа эхэлсэн
+async function playLive(live, home, away, transaction) {
   const size = (await live.getSeason({ transaction })).lineupSize;
-  const five = (key) => entries[key].wrestlerIds.slice(0, size);
-  await altan.saveLineup(live.id, { home: five(a), away: five(b) }, { transaction });
+  await altan.saveLineup(live.id, { home: home.wrestlerIds.slice(0, size), away: away.wrestlerIds.slice(0, size) }, { transaction });
   await altan.startMeeting(live.id, { transaction });
   const bouts = await live.getBouts({ order: [['round', 'ASC'], ['position', 'ASC']], transaction });
   for (const [i, bout] of bouts.filter((x) => x.round <= 3).entries()) {
     await altan.setBoutResult(bout.id, i % 5 < 3 ? bout.homeId : bout.awayId, { transaction });
   }
   await altan.startBout(bouts.find((x) => x.round === 4).id, { transaction });
+  return live;
+}
+
+// Файлд байхгүй, зохиомол: одоо явагдаж буй нэг уулзалт, нэг товлосон уулзалт
+async function addInvented(data, meet, entries, transaction) {
+  const keys = Object.keys(entries);
+  const met = new Set(data.meetings.map((m) => [m.home, m.away].sort().join()));
+  const free = keys.flatMap((a, i) => keys.slice(i + 1).map((b) => [a, b])).filter((p) => !met.has([...p].sort().join()));
+  const last = Math.max(0, ...data.meetings.map((m) => m.round));
+  if (!free.length || last + 2 > data.season.rounds) return null;
+  const [a, b] = free[0];
+  const live = await playLive(await meet(last + 1, a, b, today()), entries[a], entries[b], transaction);
   const next = free.find((p) => !p.includes(a)) ?? free[1];
   if (next) await meet(last + 2, ...next, addDays(today(clock.now()), 30));
-  return { liveId: live.id };
+  return live.id;
 }
 
 // Өөр газар ашиглагдсан бол үлдээнэ: барилдсан, оноотой, хэрэглэгчтэй, хүсэлттэй, өөр улирлын багт, ажилтан зассан
@@ -193,13 +208,14 @@ module.exports = { create, remove };
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.some((a) => a !== '--remove')) throw new Error('Хэрэглээ: npm run altan-demo [-- --remove]');
-  if (args.length) {
+  if (args.length > 1 || args.some((a) => !['--sample', '--remove'].includes(a))) throw new Error('Хэрэглээ: npm run altan-demo -- --sample | --remove');
+  if (args[0] === '--remove') {
     const r = await remove();
     console.log(`Устгасан: ${r.seasons} улирал, ${r.teams} баг, ${r.wrestlers} бөх, ${r.titles} цол. Өөр газар ашигласан тул үлдсэн: ${r.kept}.`);
     return;
   }
-  const r = await create();
+  assertAllowed();
+  const r = await create(args[0] === '--sample' ? sample() : readData());
   console.log(r.existing
     ? `Алтан цомын демо аль хэдийн байна (улирал №${r.seasonId}). Шинээр хийх бол эхлээд --remove.`
     : `Алтан цомын демо бэлэн: улирал №${r.seasonId}, ${r.teams} баг, ${r.wrestlers} шинэ бөх, ${r.titles} шинэ цол, ${r.meetings} дүн, явагдаж буй уулзалт №${r.liveId}.`);
