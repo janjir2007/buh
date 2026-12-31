@@ -31,7 +31,7 @@ test('улирал байхгүй, эсвэл зөвхөн ноорог: алд�
   const empty = async () => {
     const { serverTime, ...body } = await get('');
     assert.ok(serverTime);
-    assert.deepEqual(body, { season: null, live: [], table: [], next: [] });
+    assert.deepEqual(body, { season: null, live: [], table: [], next: [], results: [] });
   };
   await empty();
   const { s, entries: [a, b] } = await h.season({ start: false });
@@ -111,6 +111,9 @@ test('админаар эхнээс нь: улирал, баг, уулзалт, 
   const top = await get('');
   assert.deepEqual(top.live.map((x) => [x.id, x.homeScore, x.awayScore, x.winnerTeamId, x.home.shortName, x.away.shortName]), [[m.id, 13, 0, a.team.id, 'Урт', 'Хоёр']]);
   assert.deepEqual(top.next.map((x) => x.id), [next.id]);
+  assert.deepEqual(top.results.map(({ home: x, away: y, ...x3 }) => [x3, x.shortName, y.shortName]), [[
+    { id: old.id, stage: 'league', round: 3, date: h.addDays(h.today(), -9), homeScore: 4, awayScore: 21, winnerTeamId: b.team.id }, 'Урт', 'Хоёр',
+  ]]);
   assert.deepEqual(top.table.map((r) => [r.team.id, r.rank, r.wins]), [[b.team.id, 1, 1], [a.team.id, 2, 0]]);
   await call(409, 'POST', `/meetings/${m.id}/finish`);
   for (const x of state.bouts.slice(13)) state = await call(200, 'POST', `/bouts/${x.id}/result`, result(x, 'away'));
@@ -120,12 +123,15 @@ test('админаар эхнээс нь: улирал, баг, уулзалт, 
   assert.deepEqual([page.status, page.homeScore, page.awayScore, page.doneBouts, page.lastResult.round], ['done', 13, 12, 25, 5]);
   assert.deepEqual([page.homeWrestlers.length, page.homeWrestlers.reduce((n, w) => n + w.wins, 0), page.homeWrestlers.find((w) => w.id === home[0])], [6, 13, { ...page.homeWrestlers.find((w) => w.id === home[0]), bouts: 1, wins: 1, active: false }]);
 
+  assert.deepEqual((await get('')).results.map((x) => [x.id, x.homeScore, x.awayScore, x.winnerTeamId]), [[m.id, 13, 12, a.team.id], [old.id, 4, 21, b.team.id]]);
+
   const team = await get(`/teams/${a.team.id}`);
   assert.deepEqual(team.results.map((r) => [r.id, r.score, r.opponentScore, r.won, r.date]), [[old.id, 4, 21, false, h.addDays(h.today(), -9)], [m.id, 13, 12, true, h.today()]]);
   assert.deepEqual([team.next.id, team.live, team.standing.wins, team.standing.losses, team.members[0].captain, team.coaches.length], [next.id, null, 1, 1, true, 2]);
 
   await call(200, 'POST', `/meetings/${m.id}/reopen`, {}, owner);
-  assert.deepEqual((await get('')).table.map((r) => r.played), [1, 1]);
+  const reopened = await get('');
+  assert.deepEqual([reopened.table.map((r) => r.played), reopened.results.map((x) => x.id)], [[1, 1], [old.id]]);
   assert.deepEqual((await get(`/teams/${a.team.id}`)).results.map((r) => r.id), [old.id]);
   await call(200, 'POST', `/meetings/${m.id}/finish`);
   // Багтай, барилдсан бөхийг бөхчүүдээс устгахгүй
@@ -137,10 +143,11 @@ test('админаар эхнээс нь: улирал, баг, уулзалт, 
   await call(200, 'POST', `/meetings/${next.id}/cancel`);
   await call(200, 'POST', `/seasons/${s.id}/finish`, {}, owner);
   const done = await get('');
-  assert.deepEqual([done.season.status, done.next, done.table.length], ['finished', [], 2]);
+  assert.deepEqual([done.season.status, done.next, done.table.length, done.results.length], ['finished', [], 2, 2]);
 });
 
-test('16 баг, зэрэг 8 уулзалт: хариу 15 KB-аас бага', async () => {
+// Одоогийн лиг 7 багтай. Энэ нь түүнээс 2 дахин том, бүгд урт нэр, логотой.
+test('16 баг, зэрэг 6 уулзалт: хариу 15 KB-аас бага', async () => {
   const { s, entries } = await h.season({ count: 16, members: 5 });
   const long = 'Урт нэртэй зохиомол баг '.repeat(2);
   for (const [i, e] of entries.entries()) await db.Team.update({ name: `${long}${i}`, shortName: `Зохиомол баг ${i}`, logo: `/uploads/${'0'.repeat(36)}.jpg` }, { where: { id: e.teamId } });
@@ -148,14 +155,23 @@ test('16 баг, зэрэг 8 уулзалт: хариу 15 KB-аас бага',
   for (let i = 0; i < 16; i += 2) {
     const make = (round, date) => altan.createMeeting(s.id, { stage: 'league', round, homeId: entries[i].id, awayId: entries[i + 1].id, date, time: '00:00', location: 'Бөхийн өргөө, Улаанбаатар' });
     const m = await make(1, h.today());
+    await make(2, h.addDays(h.today(), 5));
+    if (i >= 12) continue;
     await altan.saveLineup(m.id, { home: entries[i].ids, away: entries[i + 1].ids });
     await altan.startMeeting(m.id);
-    await make(2, h.addDays(h.today(), 5));
     id = m.id;
   }
   for (const b of await db.TeamBout.findAll({ where: { meetingId: id, round: 1 } })) await altan.startBout(b.id);
+  // Сүүлийн 3 дүн, огноогоор шинэ нь эхэндээ (оруулсан дарааллаар биш), шигшээ ч орно
+  const finished = [];
+  for (const [ago, stage] of [[2, 'final'], [30, 'league'], [9, 'semifinal'], [4, 'third']]) {
+    const m = await altan.createMeeting(s.id, { stage, round: stage === 'league' ? 3 : null, homeId: entries[0].id, awayId: entries[1].id, date: h.addDays(h.today(), -ago), time: '14:00', location: 'Т' });
+    finished.push([ago, stage, m.id]);
+    await altan.setScore(m.id, { homeScore: 10, awayScore: 15, seenNo: null });
+  }
   const body = await get('');
-  assert.deepEqual([body.live.length, body.table.length, body.next.length], [8, 16, 5]);
+  assert.deepEqual([body.live.length, body.table.length, body.next.length], [6, 16, 5]);
+  assert.deepEqual(body.results.map((x) => [x.id, x.stage]), [0, 3, 2].map((i) => [finished[i][2], finished[i][1]]));
   for (const url of ['', `/teams/${entries[0].teamId}`, `/meetings/${id}`]) {
     const size = Buffer.byteLength(JSON.stringify(await get(url)));
     assert.ok(size < 15 * 1024, `${url}: ${size} байт`);

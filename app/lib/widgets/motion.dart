@@ -553,3 +553,41 @@ class _Paper extends CustomPainter {
   @override
   bool shouldRepaint(_Paper old) => old.time != time;
 }
+
+/// [count] өсөх бүрд нэг удаа гүйнэ: шинэ оноо, "давлаа!". Анх зурагдах, шинэчлэх, гүйлгээд буцах, багасахад гүйхгүй.
+/// [builder]-ийн t нь 0 → 1, муруйгүй; амарч байхад 1.
+class Once extends StatefulWidget {
+  final int count;
+  final Duration duration;
+  final Widget Function(double t) builder;
+  const Once({super.key, required this.count, required this.duration, required this.builder});
+
+  /// Томроод буцна (дизайны `win`)
+  static double cheer(double t) => t >= 1
+      ? 1
+      : t < 0.4
+      ? 1 + 0.18 * const Cubic(0.2, 1.5, 0.4, 1).transform(t / 0.4)
+      : 1.18 - 0.18 * const Cubic(0.2, 1.5, 0.4, 1).transform((t - 0.4) / 0.6);
+
+  @override
+  State<Once> createState() => _OnceState();
+}
+
+class _OnceState extends State<Once> with SingleTickerProviderStateMixin {
+  late final _run = AnimationController(vsync: this, duration: widget.duration, value: 1);
+
+  @override
+  void didUpdateWidget(Once old) {
+    super.didUpdateWidget(old);
+    if (widget.count > old.count && !MediaQuery.disableAnimationsOf(context)) unawaited(_run.forward(from: 0));
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(animation: _run, builder: (_, _) => widget.builder(_run.value));
+}

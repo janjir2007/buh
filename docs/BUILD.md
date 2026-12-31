@@ -12,10 +12,10 @@
 | 5 | Realtime + мэдэгдэл | `feature/realtime` |
 | 6 | Жинхэнэ SMS, Google, Facebook, push | `feature/integrations` |
 | 7 | Апп: шинэ дизайн (доод цэс, нүүр, хөдөлгөөн) | `feature/new-design` |
-| 8 | Алтан цом | `feature/altan-tsom` |
+| 8 | Алтан цом: сервер, админ (8A), апп (8B) | `feature/altan-tsom`, `feature/altan-app` |
 | 9 | Тасалбар | |
 
-App Store, Play Store-д 8, 9-р алхмаас өмнө гаргахгүй: "Алтан цом", "Тасалбар" таб нь "Удахгүй нээгдэнэ" гэж байгаа.
+App Store, Play Store-д 9-р алхмаас өмнө гаргахгүй: "Тасалбар" таб нь "Удахгүй нээгдэнэ" гэж байгаа.
 
 ---
 

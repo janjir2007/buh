@@ -58,7 +58,7 @@ void main() {
     for (final (i, l) in labels.indexed) {
       await go(tester, l);
       expect((state.tab, active(tester)), (i, l));
-      expect(find.text(soon), l == 'Алтан цом' || l == 'Тасалбар' ? findsOneWidget : findsNothing, reason: l);
+      expect(find.text(soon), l == 'Тасалбар' ? findsOneWidget : findsNothing, reason: l);
     }
     await stop(tester);
   });

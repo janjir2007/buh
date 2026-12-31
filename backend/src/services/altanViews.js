@@ -7,6 +7,7 @@ const { notFound } = require('./errors');
 const { card } = require('./views');
 
 const NEXT = 5;
+const RESULTS = 3;
 const sides = ['home', 'away'].map((association) => ({ association, include: ['team'] }));
 const boutSides = ['home', 'away'].map((association) => ({ association, include: ['title'] }));
 
@@ -80,17 +81,26 @@ const upcoming = (season, limit, where = {}) => (season.status !== 'live' ? [] :
   order: [['startsAt', 'ASC'], ['id', 'ASC']],
   limit,
 }));
+// Сүүлд болсон, дууссан уулзалтууд. Шинэ нь эхэндээ.
+async function latest(season) {
+  const rows = await Meeting.findAll({
+    where: { seasonId: season.id, status: 'done' }, include: sides, order: [['startsAt', 'DESC'], ['id', 'DESC']], limit: RESULTS,
+  });
+  return rows.map((m) => ({
+    id: m.id, stage: m.stage, round: m.round, date: today(m.startsAt), home: teamView(m.home.team), away: teamView(m.away.team), ...scoreView(m, season),
+  }));
+}
 const ofEntry = (id) => ({ [Op.or]: [{ homeId: id }, { awayId: id }] });
 
 const serverTime = () => clock.now().toISOString();
 
 async function publicHome() {
   const season = await currentSeason();
-  if (!season) return { serverTime: serverTime(), season: null, live: [], table: [], next: [] };
-  const [live, table, next] = await Promise.all([
-    liveMeetings(season), entriesOf(season.id).then((entries) => standings(season, entries)), upcoming(season, NEXT),
+  if (!season) return { serverTime: serverTime(), season: null, live: [], table: [], next: [], results: [] };
+  const [live, table, next, results] = await Promise.all([
+    liveMeetings(season), entriesOf(season.id).then((entries) => standings(season, entries)), upcoming(season, NEXT), latest(season),
   ]);
-  return { serverTime: serverTime(), season: seasonView(season), live, table, next: next.map(meetingView) };
+  return { serverTime: serverTime(), season: seasonView(season), live, table, next: next.map(meetingView), results };
 }
 
 const coachView = (c) => ({ name: c.name, title: c.title, honored: c.honored, photo: c.photo });
