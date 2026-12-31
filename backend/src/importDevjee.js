@@ -1,7 +1,7 @@
 // Дэвжээ.мн-ийн нийтийн өгөгдлийг buh санд оруулна. Нэвтрэлт шаардах API-д хүрэхгүй.
 require('./config/env');
 const {
-  sequelize, Title, Wrestler, WrestlerTitle, Tournament, Match, Entry, PointRule, PointEntry,
+  sequelize, Title, Wrestler, WrestlerTitle, Tournament, Match, Entry, PointRule, PointEntry, Season,
 } = require('./models');
 
 const HOME = 'https://tournaments.devjee.workers.dev/home';
@@ -139,11 +139,25 @@ async function ensureTitles() {
   return byDevjee;
 }
 
+// Доорх TRUNCATE … CASCADE нь wrestlers-ээр дамжиж Алтан цомын бүрэлдэхүүн, барилдааныг ч устгана.
+// Тэдгээр нь бүгд улиралд харьяалагддаг: нэг ч улирал байвал импорт юунд ч хүрэхгүй.
+async function assertNoAltan(transaction) {
+  const seasons = await Season.count({ transaction });
+  if (!seasons) return;
+  throw new Error(`Алтан цомын ${seasons} улирал байна. Импорт бүх бөхийг устгаж дахин үүсгэдэг тул Алтан цомын бүрэлдэхүүн, барилдаан хамт устах байсан. `
+    + 'Юу ч өөрчлөөгүй, зогслоо. Демо улирал бол эхлээд: npm run altan-demo -- --remove. Жинхэнэ улиралтай санд импорт хийж болохгүй.');
+}
+
 async function clearPublic() {
-  await sequelize.query(`
-    TRUNCATE matches, point_entries, entries, wrestler_titles, naadam_results, season_records, tournaments, wrestlers
-    RESTART IDENTITY CASCADE
-  `);
+  await sequelize.transaction(async (transaction) => {
+    // Татаж байх хооронд улирал үүссэн байж болно: шалгалт, устгал хоёрын завсарт шинэ улирал орохгүй
+    await sequelize.query('LOCK TABLE seasons IN SHARE MODE', { transaction });
+    await assertNoAltan(transaction);
+    await sequelize.query(`
+      TRUNCATE matches, point_entries, entries, wrestler_titles, naadam_results, season_records, tournaments, wrestlers
+      RESTART IDENTITY CASCADE
+    `, { transaction });
+  });
 }
 
 async function loadWrestler(id) {
@@ -191,6 +205,7 @@ async function importTitles(wrestlerId, row, titles) {
 
 async function main() {
   await sequelize.authenticate();
+  await assertNoAltan();
   const titles = await ensureTitles();
   const [rule] = await PointRule.findOrCreate({
     where: { name: 'Дэвжээ.мн' },
@@ -336,6 +351,8 @@ async function main() {
   const [wrestlers, matches] = await Promise.all([Wrestler.count(), Match.count()]);
   console.log(`Орлоо: ${wrestlers} бөх, ${matches} барилдаан, ${lastRound}-р даваа.`);
 }
+
+module.exports = { main, clearPublic };
 
 if (require.main === module) {
   main()
