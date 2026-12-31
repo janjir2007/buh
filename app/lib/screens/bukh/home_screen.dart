@@ -37,7 +37,11 @@ class _BukhHomeScreenState extends State<BukhHomeScreen> {
 
   /// Одоо баярлаж буй ялалт
   String? _party;
-  late final _page = Poller<_Data>(_load, every: (d) => Duration(seconds: d == null || d.home.playing ? 5 : 30));
+  late final _page = Poller<_Data>(
+    _load,
+    every: (d) => pollEvery(waiting: d == null || d.home.playing || d.home.next?.entry == 'pending'),
+    reloadOn: _state.decisions,
+  );
   late final _ready = ServerSwitch(
     changed: _redraw,
     reload: _page.reload,

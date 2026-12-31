@@ -52,6 +52,9 @@ class AppState extends ChangeNotifier {
   /// "Би бөх" хүсэлт нь шийдэгдээгүй
   bool requestPending = false;
 
+  /// Холбоо хүсэлтийг нь шийдсэнийг /me-ээс мэдэх бүрд нэмэгдэнэ: нээлттэй хуудас шууд шинэчилнэ ([Poller.reloadOn])
+  final decisions = ValueNotifier(0);
+
   void enterBukh() {
     if (!isWrestler) return;
     _inBukh = true;
@@ -94,9 +97,10 @@ class AppState extends ChangeNotifier {
   Future<void> _applyMe(Json me, {bool login = false}) async {
     // Бүтэн хариу биш бол (өөр сүлжээний нэвтрэх хуудас г.м) юу ч дүгнэхгүй
     if (me['id'] is! num || !me.containsKey('wrestler')) return;
-    final id = asJson(me['wrestler'])['id'], was = api.wrestlerId;
+    final id = asJson(me['wrestler'])['id'], was = api.wrestlerId, waited = requestPending;
     requestPending = asJson(me['roleRequest'])['status'] == 'pending';
     final phone = me['phone'] is String ? me['phone']! as String : '', before = api.phone;
+    final decided = !login && ((before != null && phone != before) || (waited && !requestPending) || (id is int && was == null));
     if (phone != before) {
       await api.setPhone(phone);
       if (before != null && !login && phone.isNotEmpty) {
@@ -120,6 +124,7 @@ class AppState extends ChangeNotifier {
       showMessage('Таны бөхийн эрх хаагдсан байна. Холбоонд хандана уу.');
     }
     notifyListeners();
+    if (decided) decisions.value++;
   }
 
   /// Нүүрний бүх өгөгдөл. Хувийн хэсэг нь ачаалагдахгүй бол өмнөх нь хэвээр, нүүр өөрөө ажиллана.

@@ -25,7 +25,11 @@ class SignupScreen extends StatefulWidget {
 
 class _SignupScreenState extends State<SignupScreen> {
   late final AppState _state = AppScope.read(context);
-  late final _page = Poller<_Data>(_load, every: (_) => const Duration(seconds: 30));
+  late final _page = Poller<_Data>(
+    _load,
+    every: (d) => pollEvery(waiting: d != null && [...d.upcoming, ...d.mine].any((t) => t.entry == 'pending')),
+    reloadOn: _state.decisions,
+  );
   late final _entry = EntryControl(_state, changed: () => mounted ? setState(() {}) : null, reload: _page.reload);
 
   Future<_Data> _load() async {

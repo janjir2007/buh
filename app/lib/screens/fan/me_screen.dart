@@ -31,7 +31,7 @@ class MeScreen extends StatefulWidget {
 }
 
 class _MeScreenState extends State<MeScreen> {
-  late final _page = Poller<Me>(_load, every: (_) => const Duration(seconds: 15));
+  late final _page = Poller<Me>(_load, every: (_) => const Duration(seconds: 15), reloadOn: AppScope.read(context).decisions);
   Map<String, bool> _on = const {};
 
   /// Тохиргоо солих бүрд нэмэгдэнэ: түүнээс өмнө асуусан хариуг хаяна

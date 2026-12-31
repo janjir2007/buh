@@ -46,7 +46,11 @@ String _shown(_Row row, String? Function(String field) value) {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late final AppState _state = AppScope.read(context);
-  late final _page = Poller<BukhProfile>(() async => BukhProfile(asJson(await _state.bukhGet('profile'))), every: (_) => const Duration(seconds: 30));
+  late final _page = Poller<BukhProfile>(
+    () async => BukhProfile(asJson(await _state.bukhGet('profile'))),
+    every: (p) => pollEvery(waiting: p != null && p.pending.isNotEmpty),
+    reloadOn: _state.decisions,
+  );
   String? _cancelling;
 
   @override

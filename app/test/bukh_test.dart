@@ -601,6 +601,27 @@ void main() {
       await stop(tester);
     });
 
+    testWidgets('"Би" нээлттэй байхад эрх нь нээгдвэл мэдэгдэлтэй хамт хуудас нь шинэчлэгдэнэ', (tester) async {
+      final b = Bukh(normal())
+        ..me = null
+        ..request = 'pending';
+      await open(tester, b, known: false);
+      await tester.pump(const Duration(seconds: 20));
+      await tester.tap(meTab);
+      await tester.pumpAndSettle();
+      const asking = 'Хүсэлтийг холбоо шалгаж байна';
+      await tester.scrollUntilVisible(find.text(asking), 100, scrollable: find.byType(Scrollable).first);
+      b
+        ..me = khasbaatar
+        ..request = 'approved';
+      await until(tester, () => find.text('Таны бөхийн эрх нээгдлээ').evaluate().isNotEmpty, seconds: 14);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Бөхийн эрх баталгаажсан'), findsOneWidget);
+      expect(find.text(asking), findsNothing);
+      await stop(tester);
+    });
+
     testWidgets('бөх биш хүнд бөхийн хэсэг, товч нь харагдахгүй, байнга асуухгүй', (tester) async {
       final b = Bukh(normal())
         ..me = null

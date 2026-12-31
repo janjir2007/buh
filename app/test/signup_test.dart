@@ -248,4 +248,23 @@ void main() {
       await stop(tester);
     }
   });
+
+  testWidgets('бүртгэлийн хариу хэдхэн секундэд: Тэмцээн, Нүүр', (tester) async {
+    final b = Signup(pending);
+    await openTab(tester, b);
+    expect(find.text('Хүсэлт илгээлээ'), findsOneWidget);
+    b.entry = approved;
+    await later(tester, 6);
+    expect(find.text('Зөвшөөрсөн'), findsOneWidget);
+    expect(find.text('Хүсэлт илгээлээ'), findsNothing);
+    await stop(tester);
+
+    final home = Bukh(normal(entry: pending));
+    await open(tester, home);
+    expect(find.text('Бүртгүүлэх хүсэлт явлаа'), findsOneWidget);
+    home.view = normal(entry: status('rejected', reason: 'Үзлэгт ороогүй'));
+    await later(tester, 6);
+    expect(find.text('Хүсэлтээс татгалзсан'), findsOneWidget);
+    await stop(tester);
+  });
 }
