@@ -5,6 +5,7 @@ import 'package:buh_app/screens/shell.dart';
 import 'package:buh_app/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'bukh_test.dart' show Bukh, later, normal, open;
 import 'helpers.dart';
@@ -320,6 +321,96 @@ void main() {
     await tap(tester, 'Код авах');
     expect(find.text('Дугаараа засах'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await stop(tester);
+  });
+
+  group('ажилтан дугаарыг зөвшөөрөхөд', () {
+    const both = '8811 0000, шинэ 9911 2233', profile = 'GET /bukh/profile';
+
+    /// "Би" нээлттэй, дугаар нь хянагдаж байгаа. Ажилтан зөвшөөрөөд мэдэгдэл гармагц буцна:
+    /// энэ хооронд хуудас өөрийн ээлжээр шинэчлэгдээгүй, өөрөөр хэлбэл мэдэгдэл л шинэчлүүлнэ.
+    Future<(Profile, AppState, int)> approve(WidgetTester tester, {void Function(Profile)? before}) async {
+      final b = Profile()..pending = [change(50, 'phone', '88110000', '99112233')];
+      var phone = '88110000';
+      final me = b.api.routes['GET /me']!;
+      b.api.on('GET /me', (r) async => {...(await me(r))! as Json, 'phone': phone});
+      final state = await open(tester, b);
+      await tester.pump(const Duration(seconds: 17)); // /me 30 дахь секундэд, хуудас 22, 27, 32 дахь секундэд
+      await tester.tap(find.text('Би').last);
+      await tester.pumpAndSettle();
+      expect(find.text(both), findsOneWidget);
+      await until(tester, () => b.api.count(profile) == 3, seconds: 12);
+      await tester.pump(const Duration(milliseconds: 100));
+      phone = '99112233';
+      b
+        ..pending = []
+        ..data = {...b.data, 'phone': phone, 'phoneChangedAt': '2026-12-28T04:00:00Z'};
+      before?.call(b);
+      final asked = b.api.count('GET /me');
+      await until(tester, () => b.api.count('GET /me') > asked, seconds: 5);
+      final told = b.api.sent.lastIndexWhere((r) => r.url.path == '/api/app/me');
+      expect(b.api.sent.take(told).where((r) => r.url.path == '/api/app/bukh/profile').length, 3, reason: 'мэдэгдлээс өмнө хуудас өөрөө шинэчлэгдээгүй');
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(changed), findsOneWidget);
+      return (b, state, b.api.count(profile));
+    }
+
+    testWidgets('мэдэгдэл гармагц шинэ дугаар нь харагдана, 30 секунд хүлээхгүй', (tester) async {
+      final (_, _, asked) = await approve(tester);
+      expect(asked, 4);
+      expect(find.text('9911 2233'), findsOneWidget);
+      expect(find.text('Та одоо энэ дугаараар нэвтэрнэ.'), findsOneWidget);
+      expect(find.text(waiting), findsNothing);
+      expect(find.text(both), findsNothing);
+      await stop(tester);
+    });
+
+    testWidgets('шинэчлэхэд интернэтгүй бол хуудас, нэвтрэлт хэвээр; дараагийн ээлжээр шинэчлэгдэнэ', (tester) async {
+      late FutureOr<Object?> Function(http.Request) works;
+      final (b, state, asked) = await approve(
+        tester,
+        before: (b) {
+          works = b.api.routes[profile]!;
+          b.api.on(profile, (_) => throw http.ClientException('offline'));
+        },
+      );
+      expect(asked, 4, reason: 'оролдсон');
+      expect(find.text(both), findsOneWidget);
+      expect(find.text('118 кг'), findsOneWidget);
+      expect(find.text('Дахин оролдох'), findsNothing);
+      expect(state.loggedIn, isTrue);
+      expect(state.bukh, isTrue);
+      b.api.on(profile, works);
+      await later(tester, 6);
+      expect(find.text('9911 2233'), findsOneWidget);
+      expect(find.text(waiting), findsNothing);
+      await stop(tester);
+    });
+  });
+
+  testWidgets('жин: зөвшөөрсөн, татгалзсан нь хэдхэн секундэд харагдана; хүсэлтгүй бол 30 секунд тутам л асууна', (tester) async {
+    final b = Profile()..pending = [change(50, 'weight', '118', '121')];
+    await openMe(tester, b);
+    expect(find.text('118 кг, шинэ 121 кг'), findsOneWidget);
+    b
+      ..pending = []
+      ..data = {...b.data, 'weight': 121};
+    await later(tester, 6);
+    expect(find.text('121 кг'), findsOneWidget);
+    expect(find.text(waiting), findsNothing);
+    final asked = b.api.count('GET /bukh/profile');
+    await later(tester, 20);
+    expect(b.api.count('GET /bukh/profile'), asked);
+    await stop(tester);
+
+    final no = Profile()..pending = [change(50, 'weight', '118', '121')];
+    await openMe(tester, no);
+    no
+      ..pending = []
+      ..rejected = [change(50, 'weight', '118', '121', status: 'rejected', reason: 'Баримт алга')];
+    await later(tester, 6);
+    expect(find.text('Татгалзсан (121 кг): Баримт алга'), findsOneWidget);
     await stop(tester);
   });
 }

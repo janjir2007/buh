@@ -15,6 +15,19 @@ const SIZES = [[390, 844], [360, 640]];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".ttf": "font/ttf" };
 const { chromium } = require(require.resolve("@playwright/test", { paths: [ADMIN] }));
 
+// Зурагт хэдэн өөр өнгө байна: хоосон дэвсгэр 1, камерын дүрс ~60, гэрэл зураг 300-аас олон
+const colors = (page, png) => page.evaluate(async (src) => {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
+  canvas.drawImage(image, 0, 0);
+  const { data } = canvas.getImageData(0, 0, image.width, image.height);
+  const seen = new Set();
+  for (let i = 0; i < data.length; i += 4) seen.add(((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3));
+  return seen.size;
+}, `data:image/png;base64,${png.toString("base64")}`);
+
 // Хэсэг бүр өөрийн slot-той: өөр сан, өөр порт, тиймээс зэрэг ажиллаж болно
 // staff: жинхэнэ админ вэбийг (Next build) энэ slot-ын backend-тэй хамт асаана, ctx.staff нь нэвтэрсэн ажилтны хуудас
 async function run(slot, scenario, { staff = false } = {}) {
@@ -101,6 +114,18 @@ async function run(slot, scenario, { staff = false } = {}) {
         return [root?.innerText, ...[...root?.querySelectorAll("[aria-label]") ?? []].map((e) => e.getAttribute("aria-label"))].join(" ").includes(t);
       }, text, { timeout: ms })
         .catch(async () => { throw new Error(`${width}: "${text}" гарсангүй: ${(await page.locator("flt-semantics-host").innerText()).slice(0, 400)}`); }))),
+      // Хавсаргасан зураг товч дотроо (зүүн талын 56x56) үнэхээр зурагдтал. Хугацаандаа гарахгүй бол апп-ын алдаа: зургийг авахгүй, унана.
+      photoShown: (name, only = null) => each(async ({ page, width }) => {
+        if (only && only !== page) return;
+        const until = Date.now() + 15_000;
+        for (;;) {
+          const box = await button(page, name).boundingBox();
+          const clip = { x: box.x + 22, y: box.y + box.height / 2 - 24, width: 48, height: 48 };
+          if ((await colors(page, await page.screenshot({ clip }))) > 150) return;
+          if (Date.now() > until) throw new Error(`${width}: хавсаргасан зураг харагдахгүй байна: ${name}`);
+          await wait(250);
+        }
+      }),
       API, admin, home, each, wait, button, demoPassword,
       open: () => each(async ({ page }) => {
         await page.goto(WEB);

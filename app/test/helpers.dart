@@ -165,6 +165,14 @@ Future<AppState> pumpApp(
   return state;
 }
 
+/// [done] болтол 50 мс-ээр урагшилна
+Future<void> until(WidgetTester tester, bool Function() done, {int seconds = 10}) async {
+  for (var i = 0; i < seconds * 20 && !done(); i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(done(), isTrue, reason: '$seconds секундэд болсонгүй');
+}
+
 /// Дэлгэцийн доор байгаа бол харагдтал нь гүйлгэнэ
 Future<void> seek(WidgetTester tester, String text) async {
   if (find.text(text).evaluate().isEmpty) {

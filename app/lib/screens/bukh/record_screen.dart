@@ -28,7 +28,11 @@ class RecordScreen extends StatefulWidget {
 
 class _RecordScreenState extends State<RecordScreen> {
   late final AppState _state = AppScope.read(context);
-  late final _page = Poller<BukhRecord>(() async => BukhRecord(asJson(await _state.bukhGet('record'))), every: (_) => const Duration(seconds: 30));
+  late final _page = Poller<BukhRecord>(
+    () async => BukhRecord(asJson(await _state.bukhGet('record'))),
+    every: (r) => pollEvery(waiting: r != null && r.requests.any((q) => q.pending)),
+    reloadOn: _state.decisions,
+  );
 
   @override
   void dispose() {

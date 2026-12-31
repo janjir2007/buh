@@ -4,19 +4,26 @@ import 'package:flutter/widgets.dart';
 
 import 'api.dart';
 
+/// Хариу хүлээж буй хүсэлттэй бол 5 секунд, үгүй бол 30: ажилтан шийдмэгц удалгүй харагдана
+Duration pollEvery({required bool waiting}) => Duration(seconds: waiting ? 5 : 30);
+
 /// Нэг хуудсын өгөгдлийг тогтмол шинэчилнэ.
 /// - Өмнөх хүсэлт дуусаагүй байхад шинийг эхлүүлэхгүй.
 /// - Алдаа гарвал сүүлийн өгөгдөл хэвээр, хажууд нь [error].
+/// - [reloadOn] дуугарвал дараагийн ээлжээ хүлээхгүй, шууд ачаална (хуудас харагдаж байвал).
 /// - Апп ард орсон эсвэл хуудас харагдахгүй бол зогсоно, буцаж ирмэгц шууд ачаална.
 class Poller<T> extends ChangeNotifier with WidgetsBindingObserver {
-  Poller(this._load, {required this.every}) {
+  Poller(this._load, {required this.every, this.reloadOn}) {
     WidgetsBinding.instance.addObserver(this);
+    reloadOn?.addListener(_changed);
   }
 
   final Future<T> Function() _load;
 
   /// Дараагийн ачаалал хүртэлх хугацаа, сүүлийн өгөгдлөөс хамаарна
   final Duration Function(T? data) every;
+
+  final Listenable? reloadOn;
 
   T? data;
   ApiException? error;
@@ -93,6 +100,7 @@ class Poller<T> extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    reloadOn?.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
