@@ -267,7 +267,7 @@ const PARTS = {
     await shot("64-me-loading");
   }],
 
-  account: [15, async ({ open, tap, shot, each, wait, type, bottom }) => {
+  account: [15, async ({ photoShown, open, tap, shot, each, wait, type, bottom }) => {
     await open();
     // Хэмжээ бүр өөрийн дугаараар бүртгүүлнэ
     await tap("Би"); // зочин: нэвтрэх
@@ -305,7 +305,7 @@ const PARTS = {
       await page.getByRole("button", { name: /Бөхийн үнэмлэхийн зураг/ }).first().click();
       await (await chooser).setFiles(require("path").join(__dirname, "..", "assets", "images", "steppe.jpg"));
     });
-    await wait(1500);
+    await photoShown(/Бөхийн үнэмлэхийн зураг/);
     await shot("71-join-ready", { rest: true });
     await tap("Хүсэлт илгээх");
     await each(({ page }) => page.getByRole("button", { name: "Ойлголоо" }).waitFor());
@@ -485,7 +485,7 @@ const PARTS = {
     await shot("104-bukh-removed");
   }],
   // Апп → жинхэнэ админ хуудас → апп: хүсэлт бүр татгалзсан, зөвшөөрсөн. Үйлдлийг 390 дээр хийж, 360 нь мөн харна.
-  requests: [18, async ({ admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, each, compare, demoPassword }) => {
+  requests: [18, async ({ photoShown, admin, API, STAFF, staff, pages, shot, tap, type, wait, login, see, button, each, compare, demoPassword }) => {
     const me = pages[0].page, name = "Ж.Хасбаатар";
     const press = async (text, exact) => { await button(me, text, exact).click(); await wait(500); };
     // Табаас гараад буцахад шууд шинэчилнэ
@@ -596,6 +596,7 @@ const PARTS = {
     await button(pages[1].page, "Хаах").click();
     await decide("profiles", true);
     await see("Таны дугаар солигдлоо", 35_000);
+    await see("Та одоо энэ дугаараар нэвтэрнэ.", 3_000); // 30 секундын ээлжийг хүлээхгүй
     await shot("131-phone-changed");
     await tap("Ойлголоо");
     await reload("Би");
@@ -629,6 +630,7 @@ const PARTS = {
       await button(me, /Үнэмлэх эсвэл гэрчилгээ/).click();
       await (await chooser).setFiles(file);
       await see("Зураг хавсаргасан", 12_000, me);
+      await photoShown(/Үнэмлэх эсвэл гэрчилгээ/, me);
     };
     const fill = async () => {
       await press(/Цолоо сонгоно уу/);
@@ -659,7 +661,7 @@ const PARTS = {
     await image.waitFor();
     await staff.waitForFunction((i) => i.naturalWidth > 0, await image.elementHandle());
     await decide("titles", false, "Гэрчилгээний зураг бүдэг байна");
-    await see("Гэрчилгээний зураг бүдэг байна", 35_000);
+    await see("Гэрчилгээний зураг бүдэг байна", 12_000);
     if ((await open()).title.name === "Улсын начин") throw new Error("Татгалзсан цол нийтлэгдсэн");
     await shot("126-record-rejected", { rest: true });
     await press("Шинэ цол мэдүүлэх");

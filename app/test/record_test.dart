@@ -170,4 +170,23 @@ void main() {
     expect(find.byType(RankingScreen), findsNothing);
     await stop(tester);
   });
+
+  testWidgets('цолны хариу хэдхэн секундэд харагдана', (tester) async {
+    for (final (status, text) in [('rejected', 'Татгалзсан: Зураг бүдэг'), ('approved', 'Улсын начин')]) {
+      final b = Record(record(requests: [request('pending')]));
+      await openRecord(tester, b);
+      expect(find.text('Хянагдаж байна'), findsOneWidget);
+      b.data2 = status == 'rejected'
+          ? record(requests: [request(status, reason: 'Зураг бүдэг')])
+          : record(
+              titles: [
+                {'id': 3, 'year': 2026, 'title': title(9, 'Улсын начин')},
+              ],
+            );
+      await later(tester, 6);
+      expect(find.text(text), findsOneWidget);
+      expect(find.text('Хянагдаж байна'), findsNothing);
+      await stop(tester);
+    }
+  });
 }
