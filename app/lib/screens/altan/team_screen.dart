@@ -241,6 +241,8 @@ class _Stats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(
+    // Картын сүүдэр доошоо гарна
+    clipBehavior: Clip.none,
     children: [
       // 1px давхцуулна: толгойтойгоо хооронд нь зураас гарахгүй
       Positioned(left: 0, right: 0, top: -1, height: 41, child: ColoredBox(color: color.color)),
@@ -274,7 +276,7 @@ class _Stats extends StatelessWidget {
                             ms: 400,
                             child: OneLine(
                               value == 0 ? '–' : '$value',
-                              style: ts(28, weight: w800, height: 1.1, color: color.solid),
+                              style: tabular(ts(28, weight: w800, height: 1.1, color: color.solid)),
                             ),
                           ),
                           OneLine(label, style: ts(15, color: C.mute)),
@@ -427,7 +429,7 @@ class _Result extends StatelessWidget {
   Widget build(BuildContext context) => Tap(
     onTap: () => MeetingScreen.open(context, r.id),
     child: Container(
-      constraints: const BoxConstraints(minHeight: 68),
+      constraints: const BoxConstraints(minHeight: 69),
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: C.soft)),
@@ -450,7 +452,7 @@ class _Result extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text('${r.score}:${r.opponentScore}', style: ts(20, weight: w700)),
+          Text('${r.score}:${r.opponentScore}', style: tabular(ts(20, weight: w700))),
         ],
       ),
     ),

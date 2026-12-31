@@ -402,6 +402,17 @@ void main() {
       await stop(tester);
     });
 
+    testWidgets('дизайны хэмжээ: баг бүр 104 өргөн; солих товчны хоёр мөр нэрний хажууд оноо', (tester) async {
+      await openMeeting(tester, () => page(homeTeam: team(1, 'Цэнхэр уулсын хөндий', letters: 'ЦХ')));
+      final tiles = find.descendant(of: find.byType(ScoreBoard), matching: find.byType(TeamTile));
+      expect(tester.getCenter(tiles.first).dx, 72);
+      expect(tester.getCenter(tiles.last).dx, 318);
+      final name = tester.getRect(find.descendant(of: find.byType(Tap), matching: text('Цэнхэр уулсын хөндий')).last);
+      final score = tester.getRect(find.descendant(of: find.byType(Tap), matching: text('9')).last);
+      expect(score.left - name.right, closeTo(8, 1));
+      await stop(tester);
+    });
+
     testWidgets('багийн нэр дарахад багийн хуудас, бөх дарахад бөхийн хуудас', (tester) async {
       final api = await openMeeting(tester, () => page(live: [bout(1, monhon, burged)]));
       api.on('GET /altan/teams/2', (_) => {...teamPage(t: steppe), 'live': null});

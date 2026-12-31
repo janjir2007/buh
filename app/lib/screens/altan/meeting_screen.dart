@@ -140,6 +140,7 @@ class _MeetingScreenState extends State<MeetingScreen> {
       return m.isLive ? const [] : const [NoteBox('Зөвхөн эцсийн оноо бүртгэгдсэн', text: 'Бөх бүрийн дүн алга.', color: C.paleBlue)];
     }
     final team = _side == 0 ? m.home : m.away;
+    final rows = _side == 0 ? m.homeWrestlers : m.awayWrestlers;
     return [
       AltanSection(
         'Хэн хэдийг давсан бэ?',
@@ -152,8 +153,8 @@ class _MeetingScreenState extends State<MeetingScreen> {
             key: ValueKey(_side),
             child: Column(
               children: [
-                for (final w in _side == 0 ? m.homeWrestlers : m.awayWrestlers)
-                  _WrestlerRow(w, key: ValueKey(w.card.id), of: m.lineupSize, color: TeamColor(team.color).solid),
+                for (final (i, w) in rows.indexed)
+                  _WrestlerRow(w, key: ValueKey(w.card.id), row: i, last: i == rows.length - 1, of: m.lineupSize, color: TeamColor(team.color).solid),
               ],
             ),
           ),
@@ -374,7 +375,7 @@ class _TeamSwitch extends StatelessWidget {
                   children: [
                     Flexible(child: WordWrap(team.shortName, align: TextAlign.center, style: _style(team, i))),
                     const SizedBox(width: 8),
-                    Text('$score', style: _style(team, i)),
+                    Text('$score', style: tabular(_style(team, i))),
                   ],
                 ),
               ),
@@ -390,9 +391,10 @@ class _TeamSwitch extends StatelessWidget {
 
 class _WrestlerRow extends StatelessWidget {
   final BoutWrestler w;
-  final int of;
+  final int row, of;
+  final bool last;
   final Color color;
-  const _WrestlerRow(this.w, {super.key, required this.of, required this.color});
+  const _WrestlerRow(this.w, {super.key, required this.row, required this.last, required this.of, required this.color});
 
   @override
   Widget build(BuildContext context) => Once(
@@ -403,10 +405,10 @@ class _WrestlerRow extends StatelessWidget {
       color: C.paleGold.withValues(alpha: t < 0.4 ? 1 : 1 - Curves.easeOut.transform((t - 0.4) / 0.6)),
       onTap: () => WrestlerScreen.open(context, w.card),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 76),
+        constraints: BoxConstraints(minHeight: last ? 76 : 77),
         padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: C.soft)),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: C.soft)),
         ),
         child: Row(
           children: [
@@ -436,7 +438,7 @@ class _WrestlerRow extends StatelessWidget {
                               decoration: BoxDecoration(color: const Color(0xFFDDE2F1), borderRadius: BorderRadius.circular(4)),
                               child: i < w.wins
                                   ? Grow(
-                                      delay: 90 * (i < 8 ? i : 8),
+                                      delay: 60 * (row < 8 ? row : 8) + 90 * (i < 8 ? i : 8),
                                       child: ColoredBox(color: w.active ? color : C.mute),
                                     )
                                   : null,
@@ -449,10 +451,12 @@ class _WrestlerRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
+            tick(
               '${w.wins}',
+              // Мөрийн 1600 мс-ийн эхний 600-д нь
+              t < 0.375 ? t / 0.375 : 1,
+              tabular(ts(30, weight: w800, height: 1, color: w.active ? color : C.mute)),
               semanticsLabel: '${w.wins} давсан',
-              style: ts(30, weight: w800, height: 1, color: w.active ? color : C.mute),
             ),
           ],
         ),

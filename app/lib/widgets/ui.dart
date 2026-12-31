@@ -568,7 +568,7 @@ Future<bool> confirmSheet(BuildContext context, {required String title, required
     false;
 
 /// Гарчиг, ганц товчтой цонх (дизайны "Бөхийн 3 энгийн дүрэм")
-Future<void> showSheet(BuildContext context, {required String title, required Widget child, required String button, VoidCallback? onButton}) =>
+Future<void> showSheet(BuildContext context, {required String title, required Widget child, required String button, VoidCallback? onButton, double gap = 18}) =>
     openSheet<void>(
       context,
       padding: const EdgeInsets.fromLTRB(24, 26, 24, 28),
@@ -580,7 +580,7 @@ Future<void> showSheet(BuildContext context, {required String title, required Wi
             header: true,
             child: Text(title, style: ts(26, weight: w800, height: 1.15, em: -0.02)),
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: gap),
           child,
           const SizedBox(height: 24),
           BigButton(

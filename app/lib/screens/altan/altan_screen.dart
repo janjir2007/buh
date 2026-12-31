@@ -160,7 +160,8 @@ class _AltanScreenState extends State<AltanScreen> {
           Tap(
             onTap: () => TeamScreen.open(context, r.team),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 64),
+              // Доогуур зураас нь мөрийн 64 дээр нэмэгдэнэ
+              constraints: BoxConstraints(minHeight: i == last ? 64 : 65),
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(
                 border: i == last ? null : const Border(bottom: BorderSide(color: C.line)),
@@ -168,19 +169,19 @@ class _AltanScreenState extends State<AltanScreen> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 22,
+                    width: 18,
                     child: OneLine(
                       played ? '${r.standing.rank}' : '–',
                       style: ts(18, weight: w700),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   TeamTile(r.team),
                   const SizedBox(width: 12),
                   Expanded(
                     child: WordWrap(r.team.name, style: ts(17, weight: w700, height: 1.25)),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 104),
                     child: OneLine('${r.standing.wins} хожил', align: Alignment.centerRight, style: ts(16)),
@@ -255,6 +256,7 @@ Future<void> openAltanRules(BuildContext context, Season s) => showSheet(
   context,
   title: 'Алтан цом гэж юу вэ?',
   button: 'Ойлголоо',
+  gap: 6,
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [

@@ -58,6 +58,25 @@ String givenName(String name) {
   return dot < 0 || dot == name.length - 1 ? name : name.substring(dot + 1).trim();
 }
 
+/// Тооны орон бүр ижил өргөнтэй: оноо солигдоход хажуугийнх нь хөдлөхгүй
+TextStyle tabular(TextStyle s) => s.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
+/// Дизайны `tick`: шинэ тоо дээрээс томорч бууж ирнэ, алтлаг. [t] 0 → 1 (`Once`), амарч байхад 1.
+Widget tick(String text, double t, TextStyle style, {String? semanticsLabel}) {
+  final k = const Cubic(0.2, 1.5, 0.4, 1).transform(t);
+  return Transform.translate(
+    offset: Offset(0, -22 * (1 - k)),
+    child: Transform.scale(
+      scale: 1.5 - 0.5 * k,
+      child: Text(
+        text,
+        semanticsLabel: semanticsLabel,
+        style: style.copyWith(color: Color.lerp(C.gold, style.color, ((t - 0.6) / 0.4).clamp(0, 1))),
+      ),
+    ),
+  );
+}
+
 /// Логотой бол лого, үгүй бол 2 үсэг. [plain]: цагаан дээр өнгөт үсэг (өнгөт дэвсгэр дээр).
 class TeamTile extends StatelessWidget {
   final Team team;
@@ -129,7 +148,7 @@ class WordWrap extends StatelessWidget {
       }
       painter.dispose();
       final fit = box.maxWidth.isFinite ? min(1.0, (box.maxWidth - 1) / longest) : 1.0;
-      return Text(text, textAlign: align, style: style.copyWith(fontSize: style.fontSize! * fit));
+      return Text(text, textAlign: align, textWidthBasis: TextWidthBasis.longestLine, style: style.copyWith(fontSize: style.fontSize! * fit));
     },
   );
 }
@@ -145,7 +164,7 @@ class ScoreBoard extends StatelessWidget {
 
   static const _spring = Cubic(0.2, 1.2, 0.4, 1);
 
-  Widget _team(Team t, double from) {
+  Widget _team(Team t, double from, double width) {
     final body = Column(
       children: [
         TeamTile(t, size: 64, radius: 18, letters: 25, plain: true),
@@ -157,8 +176,8 @@ class ScoreBoard extends StatelessWidget {
         ),
       ],
     );
-    return Expanded(
-      flex: 104,
+    return SizedBox(
+      width: width,
       child: Enter(
         from: Offset(from, 0),
         ms: 500,
@@ -171,29 +190,18 @@ class ScoreBoard extends StatelessWidget {
   Widget _digits(int n) => Once(
     count: n,
     duration: const Duration(milliseconds: 600),
-    // Дизайны `tick`: дээрээс томорч бууж ирнэ, алтлаг
-    builder: (t) {
-      final k = const Cubic(0.2, 1.5, 0.4, 1).transform(t);
-      return Transform.translate(
-        offset: Offset(0, -22 * (1 - k)),
-        child: Transform.scale(
-          scale: 1.5 - 0.5 * k,
-          child: Text(
-            '$n',
-            style: ts(50, weight: w800, height: 1, em: -0.03, color: Color.lerp(C.gold, Colors.white, ((t - 0.6) / 0.4).clamp(0, 1))),
-          ),
-        ),
-      );
-    },
+    builder: (t) => tick('$n', t, tabular(ts(50, weight: w800, height: 1, em: -0.03, color: Colors.white))),
   );
 
+  // Дизайн: баг бүр 104, үлдсэн нь оноонд. Нарийн дэлгэцэд онооны зайг үлдээж багасна.
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _row(min(104, box.maxWidth * 104 / 318)));
+
+  Widget _row(double side) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _team(m.home, -46),
+      _team(m.home, -46, side),
       Expanded(
-        flex: 110,
         child: Semantics(
           // Хажуугийн бичвэртэй нийлэхгүй, тусдаа уншигдана
           container: true,
@@ -233,7 +241,7 @@ class ScoreBoard extends StatelessWidget {
           ),
         ),
       ),
-      _team(m.away, 46),
+      _team(m.away, 46, side),
     ],
   );
 }
@@ -296,7 +304,7 @@ class MeetingRow extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               '$points',
-              style: ts(20, weight: won ? w800 : w500, height: 1.2, color: won ? C.ink : C.mute),
+              style: tabular(ts(20, weight: won ? w800 : w500, height: 1.2, color: won ? C.ink : C.mute)),
             ),
           ],
         ],
