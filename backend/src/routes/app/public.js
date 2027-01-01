@@ -101,6 +101,11 @@ router.get('/wrestlers/:id/points', async (req, res) => {
   res.json({ year, items: await pointHistory(w.id, year) });
 });
 
+// Энэ хуулбарт Алтан цомын улирал байхгүй: таб хоосон улирал харуулна
+router.get('/altan', (req, res) => {
+  res.json({ season: null, live: [], table: [], next: [], results: [] });
+});
+
 router.get('/point-rules', async (req, res) => {
   const rules = await PointRule.findAll({ order: [['id', 'ASC']] });
   res.json(rules.map((r) => ({
